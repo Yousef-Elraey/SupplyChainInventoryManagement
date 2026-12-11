@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supply Chain & Inventory Management</title>
+<style>
+  :root{
+    --ink:#14304D; --steel:#2F6DB5; --steel-dark:#245690; --mist:#EAF1F8; --line:#C9D8E8;
+    --paper:#FFFFFF; --text:#1B2A3A; --muted:#5B6B7C;
+    --amber:#B7791F; --amber-bg:#FFF4DC; --green:#2E7D4F; --green-bg:#E3F4EA; --red:#B3261E; --red-bg:#FCE8E6; --blue-bg:#E1ECFA;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--text);background:linear-gradient(180deg,#F4F9FE,#D9E8F6);font-size:15px;line-height:1.45}
+  button,input,select{font:inherit}
+  :focus-visible{outline:3px solid #8DB6E8;outline-offset:2px}
+
+  /* login */
+  #login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+  .login-box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:28px;width:100%;max-width:400px}
+  .login-box h1{margin:0 0 4px;font-size:1.35rem;color:var(--ink)}
+  .login-box p{margin:0 0 18px;color:var(--muted)}
+  .demo{margin-top:18px;font-size:.85rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+  .demo code{background:var(--mist);padding:1px 5px;border-radius:4px}
+
+  /* app shell */
+  #app{display:none;min-height:100%}
+  .shell{display:flex;min-height:100vh}
+  aside{width:230px;background:var(--ink);color:#DCE8F5;padding:18px 12px;flex-shrink:0;display:flex;flex-direction:column;gap:4px}
+  aside .brand{font-weight:700;color:#fff;padding:0 8px 12px;font-size:1.02rem;line-height:1.25}
+  aside .brand small{display:block;font-weight:400;color:#9FB6CF;font-size:.8rem;margin-top:2px}
+  aside nav{display:flex;flex-direction:column;gap:2px}
+  aside nav button{background:none;border:0;color:#DCE8F5;text-align:left;padding:9px 10px;border-radius:6px;cursor:pointer}
+  aside nav button:hover{background:rgba(255,255,255,.08)}
+  aside nav button.active{background:var(--steel);color:#fff;font-weight:600}
+  .who{margin-top:auto;padding:12px 8px 0;border-top:1px solid rgba(255,255,255,.15);font-size:.88rem}
+  .who b{display:block;color:#fff}
+  .who button{margin-top:8px;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:6px;padding:6px 10px;cursor:pointer}
+  main{flex:1;padding:26px 30px;min-width:0}
+  h1{margin:0 0 16px;font-size:1.5rem;color:var(--ink)}
+  h2{margin:26px 0 10px;font-size:1.1rem;color:var(--ink)}
+
+  /* tables */
+  .tw{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+  table{border-collapse:collapse;width:100%}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #E3ECF5;vertical-align:top}
+  th{background:var(--mist);color:var(--ink);font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  td ul{margin:0;padding-left:16px}
+  .empty{color:var(--muted);background:var(--paper);border:1px dashed var(--line);border-radius:8px;padding:16px}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+
+  /* forms */
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:16px}
+  .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+  .row.buttons{margin-top:12px}
+  label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted)}
+  input,select{border:1px solid #AFC3D9;border-radius:6px;padding:8px 10px;background:#fff;color:var(--text);min-width:150px}
+  form.inline{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px}
+  button{background:var(--steel);color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer}
+  button:hover{background:var(--steel-dark)}
+  button.secondary{background:#fff;color:var(--steel-dark);border:1px solid var(--steel)}
+  button.secondary:hover{background:var(--mist)}
+  button.link{background:none;color:var(--steel-dark);padding:2px 0;text-decoration:underline}
+  ul.draft{margin:10px 0 0;padding-left:18px}
+
+  /* status */
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.8rem;font-weight:600}
+  .PENDING{background:var(--amber-bg);color:var(--amber)}
+  .APPROVED,.SENT{background:var(--blue-bg);color:var(--steel-dark)}
+  .RECEIVED{background:var(--green-bg);color:var(--green)}
+  .REJECTED{background:var(--red-bg);color:var(--red)}
+  .low{color:var(--red);font-weight:700}
+  .summary{display:flex;flex-wrap:wrap;gap:22px;margin:0 0 18px;color:var(--muted)}
+  .summary b{color:var(--ink);font-size:1.15rem;margin-right:4px}
+
+  #toast{position:fixed;right:18px;bottom:18px;max-width:340px;padding:11px 15px;border-radius:8px;color:#fff;background:var(--green);display:none;z-index:9}
+  #toast.err{background:var(--red)}
+
+  @media (max-width:760px){
+    .shell{flex-direction:column}
+    aside{width:100%}
+    aside nav{flex-direction:row;flex-wrap:wrap}
+    main{padding:18px 14px}
+  }
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form class="login-box" onsubmit="doLogin(event)">
+    <h1>Supply Chain &amp; Inventory Management</h1>
+    <p>Log in to continue.</p>
+    <label>Username<input id="l-user" autocomplete="username" required></label>
+    <label style="margin-top:10px">Password<input id="l-pass" type="password" autocomplete="current-password" required></label>
+    <button style="margin-top:16px;width:100%">Log in</button>
+    <p id="l-err" style="color:var(--red);margin:10px 0 0"></p>
+    <div class="demo">Demo accounts (username / password):<br>
+      <code>admin / admin123</code> <code>owner / owner123</code> <code>wmanager / wm123</code><br>
+      <code>wemployee / we123</code> <code>pmanager / pm123</code> <code>pemployee / pe123</code></div>
+  </form>
+</section>
+
+<section id="app">
+  <div class="shell">
+    <aside>
+      <div class="brand">Inventory Platform<small>Supply chain &amp; stock control</small></div>
+      <nav id="nav"></nav>
+      <div class="who"><b id="who-name"></b><span id="who-role"></span><br><button onclick="doLogout()">Log out</button></div>
+    </aside>
+    <main id="content"></main>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+
+<script>
+let ROLE_LABEL={};   // loaded from the server (/api/roles), which gets it from the Java Role enum
+let me=null, draft=[], currentView="dashboard";
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dt=s=>s?String(s).replace("T"," ").slice(0,16):"";
+const is=(...roles)=>roles.indexOf(me.role)>=0;
+const opts=(arr,f)=>arr.map(x=>`<option value="${x.id}">${esc(f(x))}</option>`).join("");
+
+async function api(method,url,body){
+  const res=await fetch(url,{method:method,headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  let data=null; try{data=await res.json();}catch(e){}
+  if(res.status===401 && url!=="/api/login"){ showLogin(); throw new Error("Please log in again"); }
+  if(!res.ok) throw new Error((data&&data.message)||("Request failed ("+res.status+")"));
+  return data;
+}
+let toastTimer=null;
+function toast(msg,isErr){
+  const t=$("toast"); t.textContent=msg; t.className=isErr?"err":""; t.style.display="block";
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{t.style.display="none";},3500);
+}
+async function act(fn,okMsg,view){
+  try{ await fn(); if(okMsg) toast(okMsg); if(view) go(view); }
+  catch(e){ toast(e.message,true); }
+}
+function tbl(head,rows,emptyMsg){
+  if(!rows.length) return `<p class="empty">${esc(emptyMsg||"Nothing to show yet.")}</p>`;
+  return `<div class="tw"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>`+
+    rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")+`</tbody></table></div>`;
+}
+const badge=s=>`<span class="badge ${esc(s)}">${esc(s)}</span>`;
+
+/* ---------- login / logout ---------- */
+function showLogin(){ me=null; $("app").style.display="none"; $("login").style.display="flex"; }
+async function doLogin(e){
+  e.preventDefault(); $("l-err").textContent="";
+  try{ me=await api("POST","/api/login",{username:$("l-user").value,password:$("l-pass").value}); $("l-pass").value=""; start(); }
+  catch(err){ $("l-err").textContent=err.message; }
+}
+async function doLogout(){ try{ await api("POST","/api/logout"); }catch(e){} showLogin(); }
+
+/* ---------- navigation ---------- */
+const VIEWS=[
+  {id:"dashboard",label:"Dashboard",roles:null,render:vDashboard},
+  {id:"products",label:"Products",roles:null,render:vProducts},
+  {id:"stock",label:"Stock",roles:null,render:vStock},
+  {id:"orders",label:"Purchase orders",roles:null,render:vOrders},
+  {id:"suppliers",label:"Suppliers",roles:null,render:vSuppliers},
+  {id:"warehouses",label:"Warehouses",roles:null,render:vWarehouses},
+  {id:"audit",label:"Audit log",roles:["OWNER","ADMIN","WAREHOUSE_MANAGER"],render:vAudit},
+  {id:"users",label:"Users",roles:["ADMIN"],render:vUsers}
+];
+async function start(){
+  try{ ROLE_LABEL=await api("GET","/api/roles"); }catch(e){ ROLE_LABEL={}; }
+  $("login").style.display="none"; $("app").style.display="block";
+  $("who-name").textContent=me.fullName||me.username; $("who-role").textContent=ROLE_LABEL[me.role]||me.role;
+  const visible=VIEWS.filter(v=>!v.roles||v.roles.indexOf(me.role)>=0);
+  $("nav").innerHTML=visible.map(v=>`<button id="nav-${v.id}" onclick="go('${v.id}')">${v.label}</button>`).join("");
+  go("dashboard");
+}
+async function go(id){
+  currentView=id;
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.id==="nav-"+id));
+  const v=VIEWS.find(x=>x.id===id);
+  try{ await v.render(); }
+  catch(e){ $("content").innerHTML=`<h1>${esc(v.label)}</h1><p class="empty">${esc(e.message)}</p>`; }
+}
+
+/* ---------- dashboard ---------- */
+async function vDashboard(){
+  const [low,orders,prods,stock]=await Promise.all([api("GET","/api/stock/low"),api("GET","/api/purchase-orders"),api("GET","/api/products"),api("GET","/api/stock")]);
+  const pending=orders.filter(o=>o.status==="PENDING").length;
+  const open=orders.filter(o=>o.status==="APPROVED"||o.status==="SENT").length;
+  const units=stock.reduce((a,l)=>a+l.quantity,0);
+  $("content").innerHTML=`<h1>Dashboard</h1>
+   <div class="summary"><span><b>${prods.length}</b>products</span><span><b>${units}</b>units in stock</span>
+   <span><b>${pending}</b>orders waiting for approval</span><span><b>${open}</b>orders on the way</span></div>
+   <h2>Products below minimum stock</h2>`+
+   tbl(["Code","Product","In stock","Minimum","Suggested reorder"],
+     low.map(r=>[esc(r.code),esc(r.name),`<span class="low">${r.total}</span>`,r.minStock,r.suggestedReorder]),
+     "All products are above their minimum level.")+
+   `<p style="color:var(--muted);margin-top:8px">Suggested reorder brings a product back to twice its minimum level.</p>`;
+}
+
+/* ---------- products ---------- */
+async function vProducts(){
+  const list=await api("GET","/api/products");
+  const canEdit=is("WAREHOUSE_MANAGER");
+  let h=`<h1>Products</h1>`;
+  if(canEdit) h+=`<form class="inline" onsubmit="addProduct(event)">
+    <label>Code<input id="p-code" required></label><label>Name<input id="p-name" required></label>
+    <label>Category<input id="p-cat"></label><label>Unit<input id="p-unit" placeholder="box, bag, pack"></label>
+    <label>Minimum stock<input id="p-min" type="number" min="0" value="0" required></label>
+    <button style="align-self:flex-end">Add product</button></form>`;
+  h+=tbl(["Code","Name","Category","Unit","Minimum stock",""],
+    list.map(p=>[esc(p.code),esc(p.name),esc(p.category),esc(p.unit),p.minStock,
+      canEdit?`<button class="link" onclick="setMin(${p.id},${p.minStock})">Change minimum</button>`:""]),
+    "No products yet.");
+  $("content").innerHTML=h;
+}
+function addProduct(e){ e.preventDefault();
+  act(()=>api("POST","/api/products",{code:$("p-code").value,name:$("p-name").value,category:$("p-cat").value,unit:$("p-unit").value,minStock:Number($("p-min").value)}),"Product added","products"); }
+function setMin(id,cur){
+  const v=prompt("New minimum stock level:",cur); if(v===null) return;
+  act(()=>api("PUT","/api/products/"+id+"/min-stock",{minStock:Number(v)}),"Minimum stock updated","products");
+}
+
+/* ---------- suppliers ---------- */
+async function vSuppliers(){
+  const list=await api("GET","/api/suppliers");
+  const canEdit=is("PROCUREMENT_EMPLOYEE","PROCUREMENT_MANAGER");
+  let h=`<h1>Suppliers</h1>`;
+  if(canEdit) h+=`<form class="inline" onsubmit="addSupplier(event)">
+    <label>Name<input id="s-name" required></label><label>Contact person<input id="s-contact"></label>
+    <label>Phone<input id="s-phone"></label><label>Email<input id="s-email" type="email"></label>
+    <button style="align-self:flex-end">Add supplier</button></form>`;
+  h+=tbl(["Name","Contact person","Phone","Email"],list.map(s=>[esc(s.name),esc(s.contactPerson),esc(s.phone),esc(s.email)]),"No suppliers yet.");
+  $("content").innerHTML=h;
+}
+function addSupplier(e){ e.preventDefault();
+  act(()=>api("POST","/api/suppliers",{name:$("s-name").value,contactPerson:$("s-contact").value,phone:$("s-phone").value,email:$("s-email").value}),"Supplier added","suppliers"); }
+
+/* ---------- warehouses ---------- */
+async function vWarehouses(){
+  const list=await api("GET","/api/warehouses");
+  const canEdit=is("WAREHOUSE_MANAGER");
+  let h=`<h1>Warehouses</h1>`;
+  if(canEdit) h+=`<form class="inline" onsubmit="addWarehouse(event)">
+    <label>Name<input id="w-name" required></label><label>Location<input id="w-loc"></label>
+    <button style="align-self:flex-end">Add warehouse</button></form>`;
+  h+=tbl(["Name","Location"],list.map(w=>[esc(w.name),esc(w.location)]),"No warehouses yet.");
+  $("content").innerHTML=h;
+}
+function addWarehouse(e){ e.preventDefault();
+  act(()=>api("POST","/api/warehouses",{name:$("w-name").value,location:$("w-loc").value}),"Warehouse added","warehouses"); }
+
+/* ---------- stock ---------- */
+async function vStock(){
+  const [levels,moves,prods,whs]=await Promise.all([api("GET","/api/stock"),api("GET","/api/stock/movements"),api("GET","/api/products"),api("GET","/api/warehouses")]);
+  const canOp=is("WAREHOUSE_EMPLOYEE","WAREHOUSE_MANAGER");
+  levels.sort((a,b)=>a.product.name.localeCompare(b.product.name));
+  let h=`<h1>Stock</h1>`;
+  if(canOp) h+=`<div class="panel">
+    <div class="row">
+      <label>Product<select id="s-prod">${opts(prods,p=>p.code+" - "+p.name)}</select></label>
+      <label>Warehouse<select id="s-wh">${opts(whs,w=>w.name)}</select></label>
+      <label>Transfer to<select id="s-to">${opts(whs,w=>w.name)}</select></label>
+      <label>Quantity<input id="s-qty" type="number" min="0" value="1"></label>
+      <label>Reason<input id="s-reason" placeholder="Required for adjustments"></label>
+    </div>
+    <div class="row buttons">
+      <button type="button" onclick="stockOp('in')">Receive stock</button>
+      <button type="button" onclick="stockOp('out')">Issue stock</button>
+      <button type="button" class="secondary" onclick="stockOp('adjust')">Set counted quantity</button>
+      <button type="button" class="secondary" onclick="stockOp('transfer')">Transfer between warehouses</button>
+    </div></div>`;
+  h+=`<h2>Stock by warehouse</h2>`+tbl(["Product","Warehouse","Quantity"],
+    levels.map(l=>[esc(l.product.name),esc(l.warehouse.name),`<span class="num">${l.quantity}</span>`]),"No stock recorded yet.");
+  h+=`<h2>Recent movements</h2>`+tbl(["Date","Type","Product","Warehouse","Change","Reason","By"],
+    moves.map(m=>[dt(m.createdAt),esc(m.type),esc(m.product.name),esc(m.warehouse.name),(m.quantity>0?"+":"")+m.quantity,esc(m.reason),esc(m.performedBy)]),
+    "No stock movements yet.");
+  $("content").innerHTML=h;
+}
+function stockOp(kind){
+  const body={productId:Number($("s-prod").value),warehouseId:Number($("s-wh").value),toWarehouseId:Number($("s-to").value),
+    quantity:Number($("s-qty").value),reason:$("s-reason").value};
+  act(()=>api("POST","/api/stock/"+kind,body),"Stock updated","stock");
+}
+
+/* ---------- purchase orders ---------- */
+async function vOrders(){
+  const [orders,prods,sups,whs]=await Promise.all([api("GET","/api/purchase-orders"),api("GET","/api/products"),api("GET","/api/suppliers"),api("GET","/api/warehouses")]);
+  draft=[];
+  const canCreate=is("PROCUREMENT_EMPLOYEE","PROCUREMENT_MANAGER");
+  const actions=o=>{
+    let a="";
+    if(o.status==="PENDING" && is("PROCUREMENT_MANAGER","OWNER"))
+      a+=`<button type="button" onclick="orderAct(${o.id},'approve')">Approve</button> <button type="button" class="secondary" onclick="orderAct(${o.id},'reject')">Reject</button>`;
+    if(o.status==="APPROVED" && is("PROCUREMENT_EMPLOYEE","PROCUREMENT_MANAGER"))
+      a+=`<button type="button" onclick="orderAct(${o.id},'send')">Send to supplier</button>`;
+    if((o.status==="APPROVED"||o.status==="SENT") && is("WAREHOUSE_EMPLOYEE","WAREHOUSE_MANAGER"))
+      a+=`<select id="rw-${o.id}" style="min-width:120px">${opts(whs,w=>w.name)}</select> <button type="button" onclick="receiveOrder(${o.id})">Receive goods</button>`;
+    return a;
+  };
+  let h=`<h1>Purchase orders</h1>`;
+  if(canCreate) h+=`<div class="panel"><div class="row">
+      <label>Supplier<select id="o-sup">${opts(sups,s=>s.name)}</select></label>
+      <label>Product<select id="o-prod">${opts(prods,p=>p.code+" - "+p.name)}</select></label>
+      <label>Quantity<input id="o-qty" type="number" min="1" value="10"></label>
+      <button type="button" class="secondary" onclick="addDraft()">Add to order</button>
+    </div>
+    <ul class="draft" id="draft"></ul>
+    <div class="row buttons"><button type="button" onclick="createOrder()">Create purchase order</button></div></div>`;
+  h+=tbl(["Order","Supplier","Items","Status","Created by","Decided by","Date",""],
+    orders.map(o=>["PO-"+o.id,esc(o.supplier.name),
+      "<ul>"+o.items.map(i=>`<li>${esc(i.product.name)} &times; ${i.quantity}</li>`).join("")+"</ul>",
+      badge(o.status),esc(o.createdBy),esc(o.approvedBy),dt(o.createdAt),actions(o)]),
+    "No purchase orders yet.");
+  $("content").innerHTML=h;
+  if(canCreate) renderDraft();
+}
+function addDraft(){
+  const sel=$("o-prod"); const qty=Number($("o-qty").value);
+  if(!sel.value||!(qty>0)){ toast("Choose a product and a quantity above 0",true); return; }
+  draft.push({productId:Number(sel.value),name:sel.options[sel.selectedIndex].text,quantity:qty}); renderDraft();
+}
+function rmDraft(i){ draft.splice(i,1); renderDraft(); }
+function renderDraft(){
+  $("draft").innerHTML=draft.length?draft.map((d,i)=>`<li>${esc(d.name)} &times; ${d.quantity} <button type="button" class="link" onclick="rmDraft(${i})">Remove</button></li>`).join("")
+    :`<li style="list-style:none;margin-left:-18px;color:var(--muted)">No products added yet.</li>`;
+}
+function createOrder(){
+  act(()=>api("POST","/api/purchase-orders",{supplierId:Number($("o-sup").value),items:draft.map(d=>({productId:d.productId,quantity:d.quantity}))}),
+    "Purchase order created and waiting for approval","orders");
+}
+function orderAct(id,kind){ act(()=>api("POST","/api/purchase-orders/"+id+"/"+kind),"Order updated","orders"); }
+function receiveOrder(id){
+  act(()=>api("POST","/api/purchase-orders/"+id+"/receive",{warehouseId:Number($("rw-"+id).value)}),"Goods received and stock updated","orders");
+}
+
+/* ---------- audit log ---------- */
+async function vAudit(){
+  const list=await api("GET","/api/audit");
+  $("content").innerHTML=`<h1>Audit log</h1><p style="color:var(--muted);margin-top:-8px">The 100 most recent actions: who did what, and when.</p>`+
+    tbl(["Date","User","Action","Details"],list.map(a=>[dt(a.createdAt),esc(a.username),esc(a.action),esc(a.details)]),"No actions recorded yet.");
+}
+
+/* ---------- users ---------- */
+async function vUsers(){
+  const list=await api("GET","/api/users");
+  $("content").innerHTML=`<h1>Users</h1>
+   <form class="inline" onsubmit="addUser(event)">
+    <label>Username<input id="u-name" required></label><label>Full name<input id="u-full"></label>
+    <label>Password<input id="u-pass" type="password" minlength="4" required></label>
+    <label>Role<select id="u-role">${Object.keys(ROLE_LABEL).map(r=>`<option value="${r}">${ROLE_LABEL[r]}</option>`).join("")}</select></label>
+    <button style="align-self:flex-end">Add user</button></form>`+
+   tbl(["Username","Full name","Role"],list.map(u=>[esc(u.username),esc(u.fullName),esc(ROLE_LABEL[u.role]||u.role)]),"No users.");
+}
+function addUser(e){ e.preventDefault();
+  act(()=>api("POST","/api/users",{username:$("u-name").value,fullName:$("u-full").value,password:$("u-pass").value,role:$("u-role").value}),"User added","users"); }
+
+/* ---------- start ---------- */
+(async function init(){
+  try{ me=await api("GET","/api/me"); start(); } catch(e){ showLogin(); }
+})();
+</script>
+</body>
+</html>

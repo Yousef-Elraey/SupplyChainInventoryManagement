@@ -1,0 +1,137 @@
+package com.scim.service;
+
+import com.scim.dto.LowStockItem;
+import com.scim.dto.StockRequest;
+import com.scim.exception.BadRequestException;
+import com.scim.model.Product;
+import com.scim.model.StockLevel;
+import com.scim.model.StockMovement;
+import com.scim.model.Warehouse;
+import com.scim.repo.ProductRepository;
+import com.scim.repo.StockLevelRepository;
+import com.scim.repo.StockMovementRepository;
+import com.scim.repo.WarehouseRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@RequiredArgsConstructor
+public class StockService {
+    private final StockLevelRepository levels;
+    private final StockMovementRepository movements;
+    private final ProductRepository products;
+    private final WarehouseRepository warehouses;
+    private final AuditService audit;
+
+    public List<StockLevel> levels() {
+        return levels.findAll();
+    }
+
+    public List<StockMovement> recentMovements() {
+        return movements.findTop50ByOrderByIdDesc();
+    }
+
+    @Transactional
+    public void change(Long productId, Long warehouseId, int delta, String type, String reason, String user) {
+        if (productId == null) throw new BadRequestException("Choose a product");
+        if (warehouseId == null) throw new BadRequestException("Choose a warehouse");
+        Product p = products.findById(productId).orElseThrow(() -> new BadRequestException("Product not found"));
+        Warehouse w = warehouses.findById(warehouseId).orElseThrow(() -> new BadRequestException("Warehouse not found"));
+
+        StockLevel level = levels.findByProductIdAndWarehouseId(productId, warehouseId).orElse(null);
+        if (level == null) {
+            level = new StockLevel();
+            level.setProduct(p);
+            level.setWarehouse(w);
+            level.setQuantity(0);
+        }
+        int newQuantity = level.getQuantity() + delta;
+        if (newQuantity < 0) {
+            throw new BadRequestException("Not enough stock of " + p.getName() + " in " + w.getName()
+                    + " (available: " + level.getQuantity() + ")");
+        }
+        level.setQuantity(newQuantity);
+        levels.save(level);
+
+        String note = reason == null ? "" : reason;
+        StockMovement m = new StockMovement();
+        m.setProduct(p);
+        m.setWarehouse(w);
+        m.setType(type);
+        m.setQuantity(delta);
+        m.setReason(note);
+        m.setPerformedBy(user);
+        m.setCreatedAt(LocalDateTime.now());
+        movements.save(m);
+
+        audit.log(user, "STOCK_" + type, p.getName() + " @ " + w.getName() + ": " + (delta > 0 ? "+" : "") + delta
+                + (note.isEmpty() ? "" : " (" + note + ")"));
+    }
+
+    private int positive(Integer quantity) {
+        if (quantity == null || quantity <= 0) throw new BadRequestException("Quantity must be greater than 0");
+        return quantity;
+    }
+
+    @Transactional
+    public void receive(StockRequest r, String user) {
+        change(r.getProductId(), r.getWarehouseId(), positive(r.getQuantity()), "IN", r.getReason(), user);
+    }
+
+    @Transactional
+    public void issue(StockRequest r, String user) {
+        change(r.getProductId(), r.getWarehouseId(), -positive(r.getQuantity()), "OUT", r.getReason(), user);
+    }
+
+    @Transactional
+    public void adjust(StockRequest r, String user) {
+        if (r.getQuantity() == null || r.getQuantity() < 0) {
+            throw new BadRequestException("Counted quantity cannot be negative");
+        }
+        if (r.getReason() == null || r.getReason().isBlank()) {
+            throw new BadRequestException("Write a reason for the adjustment");
+        }
+        if (r.getProductId() == null || r.getWarehouseId() == null) {
+            throw new BadRequestException("Choose a product and a warehouse");
+        }
+        int current = levels.findByProductIdAndWarehouseId(r.getProductId(), r.getWarehouseId())
+                .map(StockLevel::getQuantity).orElse(0);
+        change(r.getProductId(), r.getWarehouseId(), r.getQuantity() - current, "ADJUST", r.getReason(), user);
+    }
+
+    @Transactional
+    public void transfer(StockRequest r, String user) {
+        int qty = positive(r.getQuantity());
+        if (r.getWarehouseId() == null || r.getToWarehouseId() == null) {
+            throw new BadRequestException("Choose both warehouses");
+        }
+        if (r.getWarehouseId().equals(r.getToWarehouseId())) {
+            throw new BadRequestException("Choose two different warehouses");
+        }
+        change(r.getProductId(), r.getWarehouseId(), -qty, "TRANSFER_OUT", r.getReason(), user);
+        change(r.getProductId(), r.getToWarehouseId(), qty, "TRANSFER_IN", r.getReason(), user);
+    }
+
+    public List<LowStockItem> lowStock() {
+        Map<Long, Integer> totals = new HashMap<>();
+        for (StockLevel l : levels.findAll()) {
+            totals.merge(l.getProduct().getId(), l.getQuantity(), Integer::sum);
+        }
+        List<LowStockItem> result = new ArrayList<>();
+        for (Product p : products.findAll()) {
+            int total = totals.getOrDefault(p.getId(), 0);
+            if (total < p.getMinStock()) {
+                int suggested = Math.max(p.getMinStock() * 2 - total, p.getMinStock());
+                result.add(new LowStockItem(p.getId(), p.getCode(), p.getName(), total, p.getMinStock(), suggested));
+            }
+        }
+        return result;
+    }
+}
