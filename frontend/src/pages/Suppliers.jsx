@@ -38,7 +38,7 @@ function AddSupplierModal({ onClose, onDone }) {
 
 export default function Suppliers() {
   const { can } = useAuth()
-  const { data, loading, error, reload } = useApi(() => api.get('/api/suppliers'), [])
+  const { data, loading, error, reload } = useApi(() => api.getAll('/api/suppliers'), [])
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState(false)
   const rows = useMemo(() => (data || []).filter((s) => !q.trim() || s.name.toLowerCase().includes(q.trim().toLowerCase())), [data, q])

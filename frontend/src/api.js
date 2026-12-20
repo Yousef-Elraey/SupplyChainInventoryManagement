@@ -10,13 +10,35 @@ export class ApiError extends Error {
 // Set VITE_API_BASE (see .env.example) when the backend is on a different address.
 const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 
+// ---------- Login token (JWT) ----------
+// Kept in localStorage so a page refresh keeps you logged in, and in memory in case the browser blocks storage.
+const TOKEN_KEY = 'scim.token'
+let token = null
+try {
+  token = localStorage.getItem(TOKEN_KEY)
+} catch {
+  /* storage not available: the token then only lives until the page is reloaded */
+}
+
+export const getToken = () => token
+
+export function setToken(value) {
+  token = value || null
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* ignore */
+  }
+}
+
+// ---------- Requests ----------
 async function request(method, url, body) {
-  const res = await fetch(BASE + url, {
-    method,
-    credentials: BASE ? 'include' : 'same-origin',
-    headers: body ? { 'Content-Type': 'application/json' } : {},
-    body: body ? JSON.stringify(body) : undefined,
-  })
+  const headers = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
+  const res = await fetch(BASE + url, { method, headers, body: body ? JSON.stringify(body) : undefined })
   let data = null
   try {
     data = await res.json()
@@ -24,14 +46,49 @@ async function request(method, url, body) {
     /* empty body */
   }
   if (!res.ok) {
-    if (res.status === 401) window.dispatchEvent(new Event('auth:expired'))
+    // 401 = the token is missing, invalid or expired. A wrong password on the login form is also a 401,
+    // but that is not a lost session, so the login call is left out.
+    if (res.status === 401 && url !== '/api/login') {
+      setToken(null)
+      window.dispatchEvent(new CustomEvent('auth:expired', { detail: { message: data?.message } }))
+    }
     throw new ApiError(data?.message || `Request failed (${res.status})`, res.status)
   }
   return data
+}
+
+// ---------- Pagination ----------
+// List endpoints return { content, page, size, totalElements, totalPages, first, last }. Pages start at 0.
+const MAX_PAGE_SIZE = 100 // the backend never returns more than this per page
+
+function withQuery(url, params) {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') query.append(key, value)
+  })
+  const text = query.toString()
+  return text ? url + (url.includes('?') ? '&' : '?') + text : url
 }
 
 export const api = {
   get: (url) => request('GET', url),
   post: (url, body) => request('POST', url, body ?? {}),
   put: (url, body) => request('PUT', url, body ?? {}),
+
+  /** One page of a list endpoint. `sort` is optional, for example 'name,asc'. */
+  getPage: (url, { page = 0, size = 20, sort } = {}) => request('GET', withQuery(url, { page, size, sort })),
+
+  /**
+   * Every row of a list endpoint: reads all pages and returns one array.
+   * Use it for reference data and small tables (products, warehouses, ...), where the screen needs the full list
+   * for search, counts or dropdowns. For lists that keep growing (audit log, stock movements) use getPage instead.
+   */
+  async getAll(url, sort) {
+    const first = await api.getPage(url, { page: 0, size: MAX_PAGE_SIZE, sort })
+    if (first.totalPages <= 1) return first.content
+    const rest = await Promise.all(
+      Array.from({ length: first.totalPages - 1 }, (_, i) => api.getPage(url, { page: i + 1, size: MAX_PAGE_SIZE, sort })),
+    )
+    return [first, ...rest].flatMap((p) => p.content)
+  },
 }

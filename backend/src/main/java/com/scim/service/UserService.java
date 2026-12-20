@@ -7,11 +7,17 @@ import com.scim.model.AppUser;
 import com.scim.model.Role;
 import com.scim.repo.AppUserRepository;
 import lombok.RequiredArgsConstructor;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchUserRequest;
+import com.scim.specification.UserSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 @Service
@@ -19,9 +25,22 @@ import java.util.Map;
 public class UserService {
     private final AppUserRepository users;
     private final AuditService audit;
+    private final PasswordEncoder passwordEncoder;
 
-    public List<AppUser> list() {
-        return users.findAll();
+    public Page<AppUser> list(Pageable pageable) {
+        return users.findAll(pageable);
+    }
+
+    /** Filtered, sorted and paged users. Only the filters that are filled in are applied (AND). */
+    public PageResponse<AppUser> search(SearchUserRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<AppUser> specification = Specification.where(UserSpecification.hasKeyword(request.getKeyword()))
+                .and(UserSpecification.hasUsername(request.getUsername()))
+                .and(UserSpecification.hasFullName(request.getFullName()))
+                .and(UserSpecification.hasRole(request.getRole()));
+
+        return PageResponse.of(users.findAll(specification, pageable));
     }
 
     /** All roles as {name: label}, so the UI does not need its own copy of the list. */
@@ -48,7 +67,7 @@ public class UserService {
         }
         AppUser u = new AppUser();
         u.setUsername(username);
-        u.setPasswordHash(Passwords.hash(r.getPassword()));
+        u.setPasswordHash(passwordEncoder.encode(r.getPassword()));
         u.setFullName(r.getFullName() == null || r.getFullName().isBlank() ? username : r.getFullName().trim());
         u.setRole(r.getRole());
         AppUser saved = users.save(u);

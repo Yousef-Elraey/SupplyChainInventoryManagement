@@ -8,10 +8,14 @@ import com.scim.exception.NotFoundException;
 import com.scim.model.Product;
 import com.scim.repo.ProductRepository;
 import lombok.RequiredArgsConstructor;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchProductRequest;
+import com.scim.specification.ProductSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -19,8 +23,20 @@ public class ProductService {
     private final ProductRepository products;
     private final AuditService audit;
 
-    public List<Product> list() {
-        return products.findAll();
+    public Page<Product> list(Pageable pageable) {
+        return products.findAll(pageable);
+    }
+
+    /** Filtered, sorted and paged products. Only the filters that are filled in are applied (AND). */
+    public PageResponse<Product> search(SearchProductRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<Product> specification = Specification.where(ProductSpecification.hasKeyword(request.getKeyword()))
+                .and(ProductSpecification.hasName(request.getName()))
+                .and(ProductSpecification.hasCode(request.getCode()))
+                .and(ProductSpecification.hasCategory(request.getCategory()));
+
+        return PageResponse.of(products.findAll(specification, pageable));
     }
 
     @Transactional

@@ -115,12 +115,18 @@ export function Modal({ title, onClose, children, footer, wide }) {
 }
 
 /* ---------- Data table with sorting and paging ---------- */
-export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty = 'Nothing to show', initialSort = null }) {
+/**
+ * Client mode (default): `rows` holds every row; the table sorts and pages them in the browser.
+ * Server mode: pass server={{ page, size, totalElements, totalPages, onPageChange }} and `rows` = the current page only.
+ * The backend then does the paging. Column sorting is off in this mode, because it could only reorder the visible page.
+ */
+export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty = 'Nothing to show', initialSort = null, server = null }) {
+  const isServer = !!server
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState(initialSort)
 
   const sorted = useMemo(() => {
-    if (!sort) return rows
+    if (!sort || isServer) return rows
     const col = columns.find((c) => c.key === sort.key)
     if (!col) return rows
     const val = col.sortValue || ((r) => r[col.key])
@@ -130,16 +136,19 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
       const y = val(b)
       return (x > y ? 1 : x < y ? -1 : 0) * dir
     })
-  }, [rows, sort, columns])
+  }, [rows, sort, columns, isServer])
 
   useEffect(() => setPage(0), [rows.length])
 
-  const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
-  const current = Math.min(page, pages - 1)
-  const visible = sorted.slice(current * pageSize, current * pageSize + pageSize)
+  const size = isServer ? server.size : pageSize
+  const total = isServer ? server.totalElements : sorted.length
+  const pages = isServer ? Math.max(1, server.totalPages) : Math.max(1, Math.ceil(sorted.length / pageSize))
+  const current = isServer ? server.page : Math.min(page, pages - 1)
+  const visible = isServer ? sorted : sorted.slice(current * pageSize, current * pageSize + pageSize)
+  const goTo = (p) => (isServer ? server.onPageChange(p) : setPage(p))
 
   const toggleSort = (col) => {
-    if (!(col.sortValue || col.sortable)) return
+    if (isServer || !(col.sortValue || col.sortable)) return
     setSort((s) => (s && s.key === col.key ? { key: col.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: col.key, dir: 'asc' }))
   }
 
@@ -158,7 +167,7 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
           <thead>
             <tr>
               {columns.map((c) => {
-                const canSort = c.sortValue || c.sortable
+                const canSort = !isServer && (c.sortValue || c.sortable)
                 return (
                   <th
                     key={c.key}
@@ -189,13 +198,13 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
       {pages > 1 && (
         <div className="pager">
           <span>
-            {current * pageSize + 1}-{Math.min((current + 1) * pageSize, sorted.length)} of {sorted.length}
+            {current * size + 1}-{Math.min((current + 1) * size, total)} of {total}
           </span>
           <div className="actions">
-            <button className="icon-btn" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">
+            <button className="icon-btn" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label="Previous page">
               <ChevronLeft size={18} />
             </button>
-            <button className="icon-btn" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">
+            <button className="icon-btn" onClick={() => goTo(current + 1)} disabled={current >= pages - 1} aria-label="Next page">
               <ChevronRight size={18} />
             </button>
           </div>

@@ -12,6 +12,16 @@ import com.scim.repo.StockLevelRepository;
 import com.scim.repo.StockMovementRepository;
 import com.scim.repo.WarehouseRepository;
 import lombok.RequiredArgsConstructor;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchStockLevelRequest;
+import com.scim.dto.SearchStockMovementRequest;
+import com.scim.specification.StockLevelSpecification;
+import com.scim.specification.StockMovementSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,12 +40,39 @@ public class StockService {
     private final WarehouseRepository warehouses;
     private final AuditService audit;
 
-    public List<StockLevel> levels() {
-        return levels.findAll();
+    public Page<StockLevel> levels(Pageable pageable) {
+        return levels.findAll(pageable);
     }
 
-    public List<StockMovement> recentMovements() {
-        return movements.findTop50ByOrderByIdDesc();
+    public Page<StockMovement> listMovements(Pageable pageable) {
+        return movements.findAll(pageable);
+    }
+
+    /** Filtered, sorted and paged stock levels. Only the filters that are filled in are applied (AND). */
+    public PageResponse<StockLevel> searchLevels(SearchStockLevelRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<StockLevel> specification = Specification.where(StockLevelSpecification.hasKeyword(request.getKeyword()))
+                .and(StockLevelSpecification.hasProductId(request.getProductId()))
+                .and(StockLevelSpecification.hasWarehouseId(request.getWarehouseId()))
+                .and(StockLevelSpecification.hasCategory(request.getCategory()));
+
+        return PageResponse.of(levels.findAll(specification, pageable));
+    }
+
+    /** Filtered, sorted and paged stock movements. Only the filters that are filled in are applied (AND). */
+    public PageResponse<StockMovement> searchMovements(SearchStockMovementRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<StockMovement> specification = Specification.where(StockMovementSpecification.hasKeyword(request.getKeyword()))
+                .and(StockMovementSpecification.hasType(request.getType()))
+                .and(StockMovementSpecification.hasProductId(request.getProductId()))
+                .and(StockMovementSpecification.hasWarehouseId(request.getWarehouseId()))
+                .and(StockMovementSpecification.hasPerformedBy(request.getPerformedBy()))
+                .and(StockMovementSpecification.createdFrom(request.getCreatedFrom()))
+                .and(StockMovementSpecification.createdTo(request.getCreatedTo()));
+
+        return PageResponse.of(movements.findAll(specification, pageable));
     }
 
     /** Changes the quantity of one product in one warehouse and records the movement. */
@@ -121,14 +158,22 @@ public class StockService {
         change(r.getProductId(), r.getToWarehouseId(), qty, "TRANSFER_IN", r.getReason(), user);
     }
 
+    /** One page of the low-stock report (products in id order). */
+    public Page<LowStockItem> lowStock(Pageable pageable) {
+        List<LowStockItem> all = findLowStock();
+        int from = (int) Math.min(pageable.getOffset(), all.size());
+        int to = Math.min(from + pageable.getPageSize(), all.size());
+        return new PageImpl<>(all.subList(from, to), pageable, all.size());
+    }
+
     /** Products whose total quantity (all warehouses) is below the minimum level. */
-    public List<LowStockItem> lowStock() {
+    private List<LowStockItem> findLowStock() {
         Map<Long, Integer> totals = new HashMap<>();
         for (StockLevel l : levels.findAll()) {
             totals.merge(l.getProduct().getId(), l.getQuantity(), Integer::sum);
         }
         List<LowStockItem> result = new ArrayList<>();
-        for (Product p : products.findAll()) {
+        for (Product p : products.findAll(Sort.by("id"))) {
             int total = totals.getOrDefault(p.getId(), 0);
             if (total < p.getMinStock()) {
                 // simple rule: order enough to reach twice the minimum level

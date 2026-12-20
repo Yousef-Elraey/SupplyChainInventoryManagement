@@ -11,11 +11,16 @@ import com.scim.repo.ProductRepository;
 import com.scim.repo.PurchaseOrderRepository;
 import com.scim.repo.SupplierRepository;
 import lombok.RequiredArgsConstructor;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchPurchaseOrderRequest;
+import com.scim.specification.PurchaseOrderSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -26,8 +31,22 @@ public class PurchaseOrderService {
     private final StockService stock;
     private final AuditService audit;
 
-    public List<PurchaseOrder> list() {
-        return orders.findAllByOrderByIdDesc();
+    public Page<PurchaseOrder> list(Pageable pageable) {
+        return orders.findAll(pageable);
+    }
+
+    /** Filtered, sorted and paged purchase orders. Only the filters that are filled in are applied (AND). */
+    public PageResponse<PurchaseOrder> search(SearchPurchaseOrderRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<PurchaseOrder> specification = Specification.where(PurchaseOrderSpecification.hasStatus(request.getStatus()))
+                .and(PurchaseOrderSpecification.hasSupplierId(request.getSupplierId()))
+                .and(PurchaseOrderSpecification.hasSupplierName(request.getSupplierName()))
+                .and(PurchaseOrderSpecification.hasCreatedBy(request.getCreatedBy()))
+                .and(PurchaseOrderSpecification.createdFrom(request.getCreatedFrom()))
+                .and(PurchaseOrderSpecification.createdTo(request.getCreatedTo()));
+
+        return PageResponse.of(orders.findAll(specification, pageable));
     }
 
     private PurchaseOrder load(Long id) {

@@ -6,6 +6,8 @@ import { useApi } from '../useApi.js'
 import { Badge, Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 import { MOVE_LABEL, MOVE_TONE, fmtDate } from '../utils.js'
 
+const MOVES_PER_PAGE = 12
+
 const MODES = {
   receive: { title: 'Receive stock', endpoint: 'in', qty: 'Quantity received', done: 'Stock received' },
   issue: { title: 'Issue stock', endpoint: 'out', qty: 'Quantity issued', done: 'Stock issued' },
@@ -87,15 +89,18 @@ function StockOpModal({ mode, products, warehouses, levels, onClose, onDone }) {
 export default function Stock() {
   const { can } = useAuth()
   const { data, loading, error, reload } = useApi(async () => {
-    const [levels, moves, products, warehouses] = await Promise.all([
-      api.get('/api/stock'), api.get('/api/stock/movements'), api.get('/api/products'), api.get('/api/warehouses'),
+    const [levels, products, warehouses] = await Promise.all([
+      api.getAll('/api/stock'), api.getAll('/api/products'), api.getAll('/api/warehouses'),
     ])
-    return { levels, moves, products, warehouses }
+    return { levels, products, warehouses }
   }, [])
   const [tab, setTab] = useState('levels')
   const [q, setQ] = useState('')
   const [wh, setWh] = useState('')
   const [mode, setMode] = useState(null)
+  // Movements keep growing, so they are loaded one page at a time from the backend
+  const [movePage, setMovePage] = useState(0)
+  const moves = useApi(() => api.getPage('/api/stock/movements', { page: movePage, size: MOVES_PER_PAGE }), [movePage])
 
   const levelRows = useMemo(() => {
     if (!data) return []
@@ -152,8 +157,26 @@ export default function Stock() {
           </div>
           <DataTable columns={levelColumns} rows={levelRows} pageSize={12} empty="No stock recorded yet." initialSort={{ key: 'product', dir: 'asc' }} />
         </>
+      ) : moves.data ? (
+        <>
+          {moves.error && <ErrorState message={moves.error} onRetry={moves.reload} />}
+          <DataTable
+            columns={moveColumns}
+            rows={moves.data.content}
+            empty="No stock movements yet."
+            server={{
+              page: moves.data.page,
+              size: moves.data.size,
+              totalElements: moves.data.totalElements,
+              totalPages: moves.data.totalPages,
+              onPageChange: setMovePage,
+            }}
+          />
+        </>
+      ) : moves.error ? (
+        <ErrorState message={moves.error} onRetry={moves.reload} />
       ) : (
-        <DataTable columns={moveColumns} rows={data.moves} pageSize={12} empty="No stock movements yet." />
+        <Spinner />
       )}
       {mode && (
         <StockOpModal
@@ -162,7 +185,13 @@ export default function Stock() {
           warehouses={data.warehouses}
           levels={data.levels}
           onClose={() => setMode(null)}
-          onDone={() => { setMode(null); reload() }}
+          onDone={() => {
+            setMode(null)
+            reload()
+            // a new movement shows up on the first page
+            if (movePage === 0) moves.reload()
+            else setMovePage(0)
+          }}
         />
       )}
     </>

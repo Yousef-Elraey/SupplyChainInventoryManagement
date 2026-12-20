@@ -1,10 +1,13 @@
 package com.scim.service;
 
 import com.scim.dto.LoginRequest;
+import com.scim.dto.LoginResponse;
 import com.scim.exception.UnauthorizedException;
 import com.scim.model.AppUser;
 import com.scim.repo.AppUserRepository;
+import com.scim.security.JwtService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -14,24 +17,48 @@ public class AuthService {
 
     private final AppUserRepository users;
     private final AuditService audit;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
-    /** Checks the username and password and returns the user, or throws an error. */
-    public AppUser login(LoginRequest request) {
+    /** Checks the username and password and returns a JWT with the user, or throws an error. */
+    public LoginResponse login(LoginRequest request) {
         if (request == null || request.getUsername() == null || request.getPassword() == null) {
             throw new UnauthorizedException(WRONG_LOGIN);
         }
         AppUser user = users.findByUsername(request.getUsername())
                 .orElseThrow(() -> new UnauthorizedException(WRONG_LOGIN));
-        if (!user.getPasswordHash().equals(Passwords.hash(request.getPassword()))) {
+        if (!passwordMatches(user, request.getPassword())) {
             throw new UnauthorizedException(WRONG_LOGIN);
         }
         audit.log(user.getUsername(), "LOGIN", "");
-        return user;
+        return new LoginResponse(jwtService.generateToken(user), "Bearer", jwtService.expiresInSeconds(), user);
     }
 
-    public void logout(AppUser user) {
-        if (user != null) {
-            audit.log(user.getUsername(), "LOGOUT", "");
+    /** Tokens are stateless, so the client simply throws its token away. This only writes the audit log entry. */
+    public void logout(String username) {
+        audit.log(username, "LOGOUT", "");
+    }
+
+    /** The account behind the token. Fails if the account no longer exists. */
+    public AppUser currentUser(String username) {
+        return users.findByUsername(username)
+                .orElseThrow(() -> new UnauthorizedException("Please log in"));
+    }
+
+    /** Accepts BCrypt hashes and the old SHA-256 hashes. An old hash is replaced by a BCrypt hash after a correct login. */
+    private boolean passwordMatches(AppUser user, String rawPassword) {
+        String stored = user.getPasswordHash();
+        if (stored == null) {
+            return false;
         }
+        if (Passwords.isLegacyHash(stored)) {
+            if (!Passwords.matchesLegacy(rawPassword, stored)) {
+                return false;
+            }
+            user.setPasswordHash(passwordEncoder.encode(rawPassword));
+            users.save(user);
+            return true;
+        }
+        return passwordEncoder.matches(rawPassword, stored);
     }
 }

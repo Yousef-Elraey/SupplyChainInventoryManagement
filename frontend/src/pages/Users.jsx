@@ -42,7 +42,7 @@ function AddUserModal({ roles, onClose, onDone }) {
 
 export default function UsersPage() {
   const { roles, roleLabel } = useAuth()
-  const { data, loading, error, reload } = useApi(() => api.get('/api/users'), [])
+  const { data, loading, error, reload } = useApi(() => api.getAll('/api/users'), [])
   const [adding, setAdding] = useState(false)
 
   if (loading) return <Spinner />

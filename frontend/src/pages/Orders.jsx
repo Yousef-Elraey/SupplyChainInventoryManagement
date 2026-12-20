@@ -151,7 +151,7 @@ export default function Orders() {
   const [params, setParams] = useSearchParams()
   const { data, loading, error, reload } = useApi(async () => {
     const [orders, products, suppliers, warehouses] = await Promise.all([
-      api.get('/api/purchase-orders'), api.get('/api/products'), api.get('/api/suppliers'), api.get('/api/warehouses'),
+      api.getAll('/api/purchase-orders'), api.getAll('/api/products'), api.getAll('/api/suppliers'), api.getAll('/api/warehouses'),
     ])
     return { orders, products, suppliers, warehouses }
   }, [])

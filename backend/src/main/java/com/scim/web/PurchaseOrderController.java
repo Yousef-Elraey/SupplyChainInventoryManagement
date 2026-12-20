@@ -1,62 +1,86 @@
 package com.scim.web;
 
 import com.scim.dto.OrderRequest;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchPurchaseOrderRequest;
 import com.scim.dto.StockRequest;
-import com.scim.model.AppUser;
 import com.scim.model.PurchaseOrder;
-import com.scim.model.Role;
 import com.scim.service.PurchaseOrderService;
-import jakarta.servlet.http.HttpSession;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/purchase-orders")
 @RequiredArgsConstructor
+@Tag(name = "Purchase orders", description = "Create, approve, send and receive purchase orders")
 public class PurchaseOrderController {
     private final PurchaseOrderService orderService;
-    private final Auth auth;
 
     @GetMapping
-    public List<PurchaseOrder> list(HttpSession session) {
-        auth.require(session);
-        return orderService.list();
+    @Operation(summary = "List purchase orders (paged, newest first)", description = "Any logged-in user.")
+    public PageResponse<PurchaseOrder> list(
+            @ParameterObject @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
+        return PageResponse.of(orderService.list(pageable));
+    }
+
+    @PostMapping("/search")
+    @Operation(summary = "Search purchase orders (filter, sort, page; newest first by default)",
+            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND. "
+                    + "sortBy can be a nested field such as supplier.name. Dates are yyyy-MM-dd and include the whole day.")
+    public PageResponse<PurchaseOrder> search(@ParameterObject SearchPurchaseOrderRequest request,
+                                              @RequestParam(defaultValue = "0") int page,
+                                              @RequestParam(defaultValue = "10") int size,
+                                              @RequestParam(defaultValue = "id") String sortBy,
+                                              @RequestParam(defaultValue = "desc") String direction) {
+        return orderService.search(request, page, size, sortBy, direction);
     }
 
     @PostMapping
-    public PurchaseOrder create(@RequestBody OrderRequest request, HttpSession session) {
-        AppUser user = auth.require(session, Role.PROCUREMENT_EMPLOYEE, Role.PROCUREMENT_MANAGER);
-        return orderService.create(request, user.getUsername());
+    @PreAuthorize("hasAnyRole('PROCUREMENT_EMPLOYEE','PROCUREMENT_MANAGER')")
+    @Operation(summary = "Create a purchase order", description = "Allowed roles: PROCUREMENT_EMPLOYEE, PROCUREMENT_MANAGER.")
+    public PurchaseOrder create(@RequestBody OrderRequest request, Authentication authentication) {
+        return orderService.create(request, authentication.getName());
     }
 
     @PostMapping("/{id}/approve")
-    public PurchaseOrder approve(@PathVariable Long id, HttpSession session) {
-        AppUser user = auth.require(session, Role.PROCUREMENT_MANAGER, Role.OWNER);
-        return orderService.approve(id, user.getUsername());
+    @PreAuthorize("hasAnyRole('PROCUREMENT_MANAGER','OWNER')")
+    @Operation(summary = "Approve a pending order", description = "Allowed roles: PROCUREMENT_MANAGER, OWNER.")
+    public PurchaseOrder approve(@PathVariable Long id, Authentication authentication) {
+        return orderService.approve(id, authentication.getName());
     }
 
     @PostMapping("/{id}/reject")
-    public PurchaseOrder reject(@PathVariable Long id, HttpSession session) {
-        AppUser user = auth.require(session, Role.PROCUREMENT_MANAGER, Role.OWNER);
-        return orderService.reject(id, user.getUsername());
+    @PreAuthorize("hasAnyRole('PROCUREMENT_MANAGER','OWNER')")
+    @Operation(summary = "Reject a pending order", description = "Allowed roles: PROCUREMENT_MANAGER, OWNER.")
+    public PurchaseOrder reject(@PathVariable Long id, Authentication authentication) {
+        return orderService.reject(id, authentication.getName());
     }
 
     @PostMapping("/{id}/send")
-    public PurchaseOrder send(@PathVariable Long id, HttpSession session) {
-        AppUser user = auth.require(session, Role.PROCUREMENT_EMPLOYEE, Role.PROCUREMENT_MANAGER);
-        return orderService.send(id, user.getUsername());
+    @PreAuthorize("hasAnyRole('PROCUREMENT_EMPLOYEE','PROCUREMENT_MANAGER')")
+    @Operation(summary = "Send an approved order to the supplier", description = "Allowed roles: PROCUREMENT_EMPLOYEE, PROCUREMENT_MANAGER.")
+    public PurchaseOrder send(@PathVariable Long id, Authentication authentication) {
+        return orderService.send(id, authentication.getName());
     }
 
     @PostMapping("/{id}/receive")
-    public PurchaseOrder receive(@PathVariable Long id, @RequestBody StockRequest request, HttpSession session) {
-        AppUser user = auth.require(session, Role.WAREHOUSE_EMPLOYEE, Role.WAREHOUSE_MANAGER);
-        return orderService.receive(id, request.getWarehouseId(), user.getUsername());
+    @PreAuthorize("hasAnyRole('WAREHOUSE_EMPLOYEE','WAREHOUSE_MANAGER')")
+    @Operation(summary = "Receive the goods of an order into a warehouse", description = "Allowed roles: WAREHOUSE_EMPLOYEE, WAREHOUSE_MANAGER.")
+    public PurchaseOrder receive(@PathVariable Long id, @RequestBody StockRequest request, Authentication authentication) {
+        return orderService.receive(id, request.getWarehouseId(), authentication.getName());
     }
 }

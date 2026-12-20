@@ -1,81 +1,129 @@
 package com.scim.web;
 
 import com.scim.dto.MinStockRequest;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchProductRequest;
+import com.scim.dto.SearchSupplierRequest;
+import com.scim.dto.SearchWarehouseRequest;
 import com.scim.dto.ProductRequest;
 import com.scim.dto.SupplierRequest;
 import com.scim.dto.WarehouseRequest;
-import com.scim.model.AppUser;
 import com.scim.model.Product;
-import com.scim.model.Role;
 import com.scim.model.Supplier;
 import com.scim.model.Warehouse;
 import com.scim.service.ProductService;
 import com.scim.service.SupplierService;
 import com.scim.service.WarehouseService;
-import jakarta.servlet.http.HttpSession;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /** Products, suppliers and warehouses. The controller only checks the role and calls the service. */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
+@Tag(name = "Catalog", description = "Products, suppliers and warehouses")
 public class CatalogController {
+    private static final String WAREHOUSE_MANAGER = "hasRole('WAREHOUSE_MANAGER')";
+    private static final String PROCUREMENT = "hasAnyRole('PROCUREMENT_EMPLOYEE','PROCUREMENT_MANAGER')";
+
     private final ProductService productService;
     private final SupplierService supplierService;
     private final WarehouseService warehouseService;
-    private final Auth auth;
 
     // ---------- products ----------
     @GetMapping("/products")
-    public List<Product> listProducts(HttpSession session) {
-        auth.require(session);
-        return productService.list();
+    @Operation(summary = "List products (paged)", description = "Any logged-in user.")
+    public PageResponse<Product> listProducts(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
+        return PageResponse.of(productService.list(pageable));
+    }
+
+    @PostMapping("/products/search")
+    @Operation(summary = "Search products (filter, sort, page)",
+            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND. "
+                    + "sortBy is a product field such as name, code or category; direction is asc or desc.")
+    public PageResponse<Product> searchProducts(@ParameterObject SearchProductRequest request,
+                                                @RequestParam(defaultValue = "0") int page,
+                                                @RequestParam(defaultValue = "10") int size,
+                                                @RequestParam(defaultValue = "id") String sortBy,
+                                                @RequestParam(defaultValue = "asc") String direction) {
+        return productService.search(request, page, size, sortBy, direction);
     }
 
     @PostMapping("/products")
-    public Product addProduct(@RequestBody ProductRequest request, HttpSession session) {
-        AppUser user = auth.require(session, Role.WAREHOUSE_MANAGER);
-        return productService.add(request, user.getUsername());
+    @PreAuthorize(WAREHOUSE_MANAGER)
+    @Operation(summary = "Add a product", description = "Allowed roles: WAREHOUSE_MANAGER.")
+    public Product addProduct(@RequestBody ProductRequest request, Authentication authentication) {
+        return productService.add(request, authentication.getName());
     }
 
     @PutMapping("/products/{id}/min-stock")
-    public Product setMinStock(@PathVariable Long id, @RequestBody MinStockRequest request, HttpSession session) {
-        AppUser user = auth.require(session, Role.WAREHOUSE_MANAGER);
-        return productService.setMinStock(id, request, user.getUsername());
+    @PreAuthorize(WAREHOUSE_MANAGER)
+    @Operation(summary = "Set the minimum stock of a product", description = "Allowed roles: WAREHOUSE_MANAGER.")
+    public Product setMinStock(@PathVariable Long id, @RequestBody MinStockRequest request, Authentication authentication) {
+        return productService.setMinStock(id, request, authentication.getName());
     }
 
     // ---------- suppliers ----------
     @GetMapping("/suppliers")
-    public List<Supplier> listSuppliers(HttpSession session) {
-        auth.require(session);
-        return supplierService.list();
+    @Operation(summary = "List suppliers (paged)", description = "Any logged-in user.")
+    public PageResponse<Supplier> listSuppliers(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
+        return PageResponse.of(supplierService.list(pageable));
+    }
+
+    @PostMapping("/suppliers/search")
+    @Operation(summary = "Search suppliers (filter, sort, page)",
+            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND.")
+    public PageResponse<Supplier> searchSuppliers(@ParameterObject SearchSupplierRequest request,
+                                                  @RequestParam(defaultValue = "0") int page,
+                                                  @RequestParam(defaultValue = "10") int size,
+                                                  @RequestParam(defaultValue = "id") String sortBy,
+                                                  @RequestParam(defaultValue = "asc") String direction) {
+        return supplierService.search(request, page, size, sortBy, direction);
     }
 
     @PostMapping("/suppliers")
-    public Supplier addSupplier(@RequestBody SupplierRequest request, HttpSession session) {
-        AppUser user = auth.require(session, Role.PROCUREMENT_EMPLOYEE, Role.PROCUREMENT_MANAGER);
-        return supplierService.add(request, user.getUsername());
+    @PreAuthorize(PROCUREMENT)
+    @Operation(summary = "Add a supplier", description = "Allowed roles: PROCUREMENT_EMPLOYEE, PROCUREMENT_MANAGER.")
+    public Supplier addSupplier(@RequestBody SupplierRequest request, Authentication authentication) {
+        return supplierService.add(request, authentication.getName());
     }
 
     // ---------- warehouses ----------
     @GetMapping("/warehouses")
-    public List<Warehouse> listWarehouses(HttpSession session) {
-        auth.require(session);
-        return warehouseService.list();
+    @Operation(summary = "List warehouses (paged)", description = "Any logged-in user.")
+    public PageResponse<Warehouse> listWarehouses(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
+        return PageResponse.of(warehouseService.list(pageable));
+    }
+
+    @PostMapping("/warehouses/search")
+    @Operation(summary = "Search warehouses (filter, sort, page)",
+            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND.")
+    public PageResponse<Warehouse> searchWarehouses(@ParameterObject SearchWarehouseRequest request,
+                                                    @RequestParam(defaultValue = "0") int page,
+                                                    @RequestParam(defaultValue = "10") int size,
+                                                    @RequestParam(defaultValue = "id") String sortBy,
+                                                    @RequestParam(defaultValue = "asc") String direction) {
+        return warehouseService.search(request, page, size, sortBy, direction);
     }
 
     @PostMapping("/warehouses")
-    public Warehouse addWarehouse(@RequestBody WarehouseRequest request, HttpSession session) {
-        AppUser user = auth.require(session, Role.WAREHOUSE_MANAGER);
-        return warehouseService.add(request, user.getUsername());
+    @PreAuthorize(WAREHOUSE_MANAGER)
+    @Operation(summary = "Add a warehouse", description = "Allowed roles: WAREHOUSE_MANAGER.")
+    public Warehouse addWarehouse(@RequestBody WarehouseRequest request, Authentication authentication) {
+        return warehouseService.add(request, authentication.getName());
     }
 }

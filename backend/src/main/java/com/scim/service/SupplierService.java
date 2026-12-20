@@ -5,10 +5,14 @@ import com.scim.exception.BadRequestException;
 import com.scim.model.Supplier;
 import com.scim.repo.SupplierRepository;
 import lombok.RequiredArgsConstructor;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchSupplierRequest;
+import com.scim.specification.SupplierSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -16,8 +20,20 @@ public class SupplierService {
     private final SupplierRepository suppliers;
     private final AuditService audit;
 
-    public List<Supplier> list() {
-        return suppliers.findAll();
+    public Page<Supplier> list(Pageable pageable) {
+        return suppliers.findAll(pageable);
+    }
+
+    /** Filtered, sorted and paged suppliers. Only the filters that are filled in are applied (AND). */
+    public PageResponse<Supplier> search(SearchSupplierRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<Supplier> specification = Specification.where(SupplierSpecification.hasKeyword(request.getKeyword()))
+                .and(SupplierSpecification.hasName(request.getName()))
+                .and(SupplierSpecification.hasPhone(request.getPhone()))
+                .and(SupplierSpecification.hasEmail(request.getEmail()));
+
+        return PageResponse.of(suppliers.findAll(specification, pageable));
     }
 
     @Transactional

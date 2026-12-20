@@ -13,13 +13,13 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const { data, loading, error, reload } = useApi(async () => {
     const [low, orders, products, levels, moves] = await Promise.all([
-      api.get('/api/stock/low'),
-      api.get('/api/purchase-orders'),
-      api.get('/api/products'),
-      api.get('/api/stock'),
-      api.get('/api/stock/movements'),
+      api.getAll('/api/stock/low'),
+      api.getAll('/api/purchase-orders'),
+      api.getAll('/api/products'),
+      api.getAll('/api/stock'),
+      api.getPage('/api/stock/movements', { size: 8 }), // only the 8 newest are shown
     ])
-    return { low, orders, products, levels, moves }
+    return { low, orders, products, levels, moves: moves.content }
   }, [])
 
   const view = useMemo(() => {

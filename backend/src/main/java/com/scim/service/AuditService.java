@@ -3,10 +3,15 @@ package com.scim.service;
 import com.scim.model.AuditLog;
 import com.scim.repo.AuditLogRepository;
 import lombok.RequiredArgsConstructor;
+import com.scim.dto.PageResponse;
+import com.scim.dto.SearchAuditLogRequest;
+import com.scim.specification.AuditLogSpecification;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -23,8 +28,22 @@ public class AuditService {
         repo.save(a);
     }
 
-    /** The 100 most recent actions, newest first. */
-    public List<AuditLog> recent() {
-        return repo.findTop100ByOrderByIdDesc();
+    /** One page of the audit log. The controller sorts it newest first by default. */
+    public Page<AuditLog> list(Pageable pageable) {
+        return repo.findAll(pageable);
+    }
+
+    /** Filtered, sorted and paged audit log. Only the filters that are filled in are applied (AND). */
+    public PageResponse<AuditLog> search(SearchAuditLogRequest request, int page, int size, String sortBy, String direction) {
+        Pageable pageable = Paging.of(page, size, sortBy, direction);
+
+        Specification<AuditLog> specification = Specification.where(AuditLogSpecification.hasKeyword(request.getKeyword()))
+                .and(AuditLogSpecification.hasUsername(request.getUsername()))
+                .and(AuditLogSpecification.hasAction(request.getAction()))
+                .and(AuditLogSpecification.hasDetails(request.getDetails()))
+                .and(AuditLogSpecification.createdFrom(request.getCreatedFrom()))
+                .and(AuditLogSpecification.createdTo(request.getCreatedTo()));
+
+        return PageResponse.of(repo.findAll(specification, pageable));
     }
 }

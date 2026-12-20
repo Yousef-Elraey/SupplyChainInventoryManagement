@@ -76,7 +76,7 @@ function MinStockModal({ product, onClose, onDone }) {
 export default function Products() {
   const { can } = useAuth()
   const { data, loading, error, reload } = useApi(async () => {
-    const [products, levels] = await Promise.all([api.get('/api/products'), api.get('/api/stock')])
+    const [products, levels] = await Promise.all([api.getAll('/api/products'), api.getAll('/api/stock')])
     return { products, totals: totalsByProduct(levels) }
   }, [])
   const [q, setQ] = useState('')

@@ -34,7 +34,7 @@ function AddWarehouseModal({ onClose, onDone }) {
 export default function Warehouses() {
   const { can } = useAuth()
   const { data, loading, error, reload } = useApi(async () => {
-    const [warehouses, levels] = await Promise.all([api.get('/api/warehouses'), api.get('/api/stock')])
+    const [warehouses, levels] = await Promise.all([api.getAll('/api/warehouses'), api.getAll('/api/stock')])
     return warehouses.map((w) => {
       const own = levels.filter((l) => l.warehouse.id === w.id)
       return { ...w, products: own.length, units: own.reduce((a, l) => a + l.quantity, 0) }

@@ -74,7 +74,8 @@ If the backend uses another port, copy `frontend/.env.example` to `frontend/.env
 vite.config.js       dev server (port 5173) and the /api proxy
 src/
   main.jsx, App.jsx  entry point and routes (HashRouter)
-  api.js             the only place that calls the backend (fetch wrapper, error handling)
+  api.js             the only place that calls the backend: fetch wrapper, JWT (sent as the Authorization header),
+                     error handling, and the paging helpers getPage() / getAll()
   auth.jsx           login state, ROLE names (same as the Java enum) and PERM rules that hide buttons by role
   useApi.js          small hook: load data, loading / error states, reload
   components/        ui.jsx (Button, Modal, DataTable with sorting + paging, Toasts, ...) and Layout.jsx (sidebar)
@@ -88,14 +89,23 @@ Libraries: React 18, React Router 7, Recharts 3, lucide-react (icons), IBM Plex 
 |-----------------|---------------------------------------------------------------------------------------------------|
 | Dashboard       | KPIs, chart of stock vs minimum level, units per warehouse, order pipeline, low-stock list with a one-click "Create order" (quantity pre-filled with the suggested reorder), recent movements |
 | Products        | Search, category filter, "low stock only", sortable columns, add product, change minimum stock     |
-| Stock           | Stock per warehouse (search + warehouse filter), movement history, Receive / Issue / Count (adjust) / Transfer dialogs that show the quantity available |
+| Stock           | Stock per warehouse (search + warehouse filter), movement history (paged by the backend), Receive / Issue / Count (adjust) / Transfer dialogs that show the quantity available |
 | Purchase orders | Status filters with counts, create order with several products, order detail with progress steps, Approve / Reject / Send / Receive goods by role, Print or Save as PDF |
 | Suppliers, Warehouses | Lists with search, add new                                                                  |
-| Audit log       | Search by user or details, filter by action, paging                                               |
+| Audit log       | Full history, newest first, paged by the backend                                                  |
 | Users           | Add accounts and choose a role (the role list comes from the Java `Role` enum via `/api/roles`)   |
 
 Every role sees only its own menu items and buttons; the backend still enforces the same rules, so hiding a button is
 only for convenience. The layout works on phones (menu becomes a slide-in drawer).
+
+**How the frontend uses the backend's pagination.** The login token is kept in the browser's `localStorage`; when the
+backend answers 401 (token expired or invalid) the UI returns to the login page and says why.
+- Lists that need the complete data for search, filters, counts, charts or dropdowns (products, suppliers, warehouses,
+  users, stock levels, purchase orders, the dashboard) are loaded with `api.getAll(url)`, which reads every page
+  (100 rows each) and returns one array. Sorting and paging then happen in the browser.
+- Lists that only grow (the audit log and stock movements) are loaded one page at a time with
+  `api.getPage(url, { page, size })` and shown by `DataTable` in *server mode* (`server={{ page, size, totalElements,
+  totalPages, onPageChange }}`). Column sorting is switched off there because it could only reorder the visible page.
 
 ## Backend structure (`backend/`)
 ```
@@ -104,18 +114,19 @@ src/main/java/com/scim/
   repo/       Spring Data repositories (database access only)
   dto/        Request objects sent by the UI (ProductRequest, StockRequest, OrderRequest, ...)
   service/    ALL business logic and validation (ProductService, StockService, PurchaseOrderService, ...)
-  web/        Thin REST controllers: check the user's role (Auth) and call one service method
+  web/        Thin REST controllers: check the user's role (@PreAuthorize) and call one service method
   exception/  BadRequest / NotFound / Conflict / Unauthorized / Forbidden + GlobalExceptionHandler
-  config/     CorsConfig (which frontend addresses may call the API directly)
+  security/   JWT: JwtService (create/check tokens), JwtAuthenticationFilter (reads the Bearer header), SecurityErrorHandler (401/403 as JSON)
+  config/     SecurityConfig (which URLs need a login), CorsConfig (which frontend addresses may call the API), OpenApiConfig (Swagger UI)
 src/main/resources/
-  application.properties   database, Flyway and CORS settings
+  application.properties   database, Flyway, CORS, JWT, pagination and API-docs settings
   db/migration/            Flyway SQL files (V1 tables, V2 demo data, ...)
 ```
 
 ### Design notes
 - **Role enum:** `Role` is a Java `enum` (OWNER, WAREHOUSE_MANAGER, ...). `AppUser.role` is of type `Role`
   and is stored as text in the existing `role` VARCHAR column, so the database did not change.
-  Controllers check permissions with `auth.require(session, Role.ADMIN)`, never with strings.
+  Controllers check permissions with `@PreAuthorize("hasRole('ADMIN')")` on the method, never in the method body.
   The UI gets the role names and labels from `GET /api/roles`, so the list exists in one place only.
 - **Encapsulation:** no public fields. Lombok `@Getter` / `@Setter` provide `getName()`, `setName(...)`, etc.
   `@RequiredArgsConstructor` creates the constructors used for dependency injection.
@@ -156,14 +167,51 @@ To start again from zero during development: `DROP DATABASE scim_db;` and run th
 | Warehouse & stock management | Add warehouses, view stock per warehouse, receive, issue, adjust, transfer |
 | Purchasing                   | Suppliers, create / approve / reject / send / receive purchase orders    |
 | Alerts & reporting           | Low-stock alerts with suggested reorder, stock list, movement history, audit log |
-| Security                     | Login, roles (each role sees and does only its allowed operations), hashed passwords |
+| Security                     | JWT login (stateless), roles (each role sees and does only its allowed operations), BCrypt-hashed passwords |
 | Administration               | Add users and assign roles                                               |
 
 **Not in this prototype:** AI features (the "suggested reorder" is a simple rule, not AI), backups, supplier
 performance analysis, partial deliveries, and PDF export of purchase orders.
 
+## Authentication, pagination and API documentation
+
+**Authentication (JWT).** `POST /api/login` with `{"username": "...", "password": "..."}` returns
+`{token, tokenType, expiresInSeconds, user}`. Send the token with every other request as
+`Authorization: Bearer <token>`. Nothing is stored on the server, so logging out means the client discards the token
+(`POST /api/logout` only writes the audit log). Without a valid token the API answers **401**; with the wrong role **403**.
+Both are JSON like every other error: `{"message": "..."}`.
+
+Settings in `application.properties`:
+- `app.jwt.secret` - the signing secret (at least 32 characters). Set it with the `JWT_SECRET` environment variable.
+  If it is empty a random secret is generated at every start (works, but a restart logs everybody out).
+- `app.jwt.expiration-minutes` - how long a token is valid (default 60).
+
+Passwords are hashed with BCrypt. The demo accounts from V2 still have the old SHA-256 hashes; they are upgraded to
+BCrypt automatically the first time each user logs in.
+
+**Pagination.** Every list endpoint (`products`, `suppliers`, `warehouses`, `stock`, `stock/low`, `stock/movements`,
+`purchase-orders`, `users`, `audit`) takes `?page=0&size=20&sort=name,asc` (page starts at 0, size is at most 100) and returns
+`{content, page, size, totalElements, totalPages, first, last}`. Defaults: ordered by `id`; the audit log, purchase orders
+and stock movements are newest first. `stock/low` takes only `page` and `size`.
+
+**Filtering and search.** Next to every list endpoint there is a `POST .../search` endpoint (`/api/products/search`,
+`/suppliers/search`, `/warehouses/search`, `/stock/search`, `/stock/movements/search`, `/purchase-orders/search`,
+`/users/search`, `/audit/search`), built with `JpaSpecificationExecutor`. The filters are query parameters (listed in
+Swagger); empty ones are ignored and the rest are combined with AND. Paging and sorting use
+`?page=0&size=10&sortBy=name&direction=asc` (size is at most 100; `sortBy` may be a nested field such as `product.name`;
+an unknown field is a 400). The response is the same page envelope as the list endpoints. Text filters ignore
+upper/lower case and match any part of the text; `keyword` searches several columns at once; dates are `yyyy-MM-dd`
+and include the whole day. Code: `dto/Search*Request`, `specification/*Specification` (+ shared `Specs`), and
+`search(...)` in each service.
+
+**API documentation.** With the backend running: Swagger UI at http://localhost:8080/swagger-ui.html (log in with
+`POST /api/login`, press **Authorize** and paste the token to try the protected endpoints) and the OpenAPI JSON at
+http://localhost:8080/v3/api-docs. Turn both off in production with `springdoc.api-docs.enabled=false` and
+`springdoc.swagger-ui.enabled=false`.
+
 ## Main REST endpoints
-`POST /api/login` `GET /api/me` `GET|POST /api/products` `GET|POST /api/suppliers` `GET|POST /api/warehouses`
+`POST /api/login` `POST /api/logout` `GET /api/me` `GET /api/roles` `GET|POST /api/products` `PUT /api/products/{id}/min-stock`
+`GET|POST /api/suppliers` `GET|POST /api/warehouses`
 `GET /api/stock` `GET /api/stock/low` `GET /api/stock/movements` `POST /api/stock/{in|out|adjust|transfer}`
 `GET|POST /api/purchase-orders` `POST /api/purchase-orders/{id}/{approve|reject|send|receive}`
 `GET|POST /api/users` `GET /api/audit`

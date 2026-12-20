@@ -14,7 +14,7 @@ const DEMO = [
 ]
 
 export default function Login() {
-  const { login } = useAuth()
+  const { login, notice } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -51,6 +51,7 @@ export default function Login() {
         <form className="login-card" onSubmit={submit}>
           <h2>Log in</h2>
           <p className="muted" style={{ marginTop: 0 }}>Use your account to continue.</p>
+          {notice && !error && <div className="alert err" role="alert">{notice}</div>}
           {error && <div className="alert err" role="alert">{error}</div>}
           <Field label="Username">
             <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus />

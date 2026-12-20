@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { api } from './api.js'
+import { api, getToken, setToken } from './api.js'
 
 // Same names as the Java enum com.scim.model.Role
 export const ROLE = {
@@ -32,6 +32,8 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [roles, setRoles] = useState({})
   const [ready, setReady] = useState(false)
+  // Why the user was sent back to the login page (for example: the session expired)
+  const [notice, setNotice] = useState('')
 
   const loadRoles = useCallback(async () => {
     try {
@@ -42,6 +44,10 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
+    if (!getToken()) {
+      setReady(true) // nobody is logged in
+      return
+    }
     api
       .get('/api/me')
       .then(async (u) => {
@@ -53,15 +59,21 @@ export function AuthProvider({ children }) {
   }, [loadRoles])
 
   useEffect(() => {
-    const expired = () => setUser(null)
+    // api.js sends this event (and drops the token) when the backend answers 401: token expired or invalid
+    const expired = (e) => {
+      setUser(null)
+      setNotice(e.detail?.message || 'Your session has expired, please log in again')
+    }
     window.addEventListener('auth:expired', expired)
     return () => window.removeEventListener('auth:expired', expired)
   }, [])
 
   const login = useCallback(
     async (username, password) => {
-      const u = await api.post('/api/login', { username, password })
-      setUser(u)
+      const res = await api.post('/api/login', { username, password })
+      setToken(res.token) // from now on api.js sends it with every request
+      setNotice('')
+      setUser(res.user)
       await loadRoles()
     },
     [loadRoles],
@@ -69,18 +81,21 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await api.post('/api/logout')
+      await api.post('/api/logout') // only writes the audit log: the real logout is dropping the token below
     } catch {
       /* ignore */
     }
+    setToken(null)
+    setNotice('')
     setUser(null)
+    setRoles({})
   }, [])
 
   const can = useCallback((perm) => !!user && PERM[perm].includes(user.role), [user])
 
   const value = useMemo(
-    () => ({ user, roles, ready, login, logout, can, roleLabel: (r) => roles[r] || r }),
-    [user, roles, ready, login, logout, can],
+    () => ({ user, roles, ready, notice, login, logout, can, roleLabel: (r) => roles[r] || r }),
+    [user, roles, ready, notice, login, logout, can],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
