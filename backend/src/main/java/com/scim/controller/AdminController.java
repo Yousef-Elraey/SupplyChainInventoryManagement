@@ -1,4 +1,4 @@
-package com.scim.web;
+package com.scim.controller;
 
 import com.scim.dto.PageResponse;
 import com.scim.dto.SearchAuditLogRequest;

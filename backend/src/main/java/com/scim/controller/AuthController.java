@@ -1,4 +1,4 @@
-package com.scim.web;
+package com.scim.controller;
 
 import com.scim.dto.LoginRequest;
 import com.scim.dto.LoginResponse;

@@ -1,4 +1,4 @@
-package com.scim.web;
+package com.scim.controller;
 
 import com.scim.dto.OrderRequest;
 import com.scim.dto.PageResponse;
