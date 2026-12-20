@@ -1,0 +1,206 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search, X } from 'lucide-react'
+
+/* ---------- Toasts ---------- */
+const ToastContext = createContext(null)
+export const useToast = () => useContext(ToastContext)
+
+export function ToastProvider({ children }) {
+  const [items, setItems] = useState([])
+  const push = useCallback((tone, text) => {
+    const id = Math.random().toString(36).slice(2)
+    setItems((x) => [...x, { id, tone, text }])
+    setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), 4200)
+  }, [])
+  const api = useMemo(() => ({ success: (t) => push('ok', t), error: (t) => push('err', t) }), [push])
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {items.map((i) => (
+          <div key={i.id} className={'toast ' + (i.tone === 'err' ? 'err' : '')}>
+            {i.text}
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  )
+}
+
+/* ---------- Basic pieces ---------- */
+export function Button({ variant = '', size = '', icon: Icon, children, ...rest }) {
+  return (
+    <button className={`btn ${variant} ${size}`.trim()} {...rest}>
+      {Icon && <Icon size={16} aria-hidden="true" />}
+      {children}
+    </button>
+  )
+}
+
+export const Badge = ({ tone = 'gray', children }) => <span className={`badge ${tone}`}>{children}</span>
+
+export function PageHeader({ title, subtitle, children }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      <div className="actions">{children}</div>
+    </div>
+  )
+}
+
+export const Spinner = () => <div className="spinner" role="progressbar" aria-label="Loading" />
+
+export function ErrorState({ message, onRetry }) {
+  return (
+    <div className="alert err">
+      {message} {onRetry && <button className="link-btn" onClick={onRetry}>Try again</button>}
+    </div>
+  )
+}
+
+export function Empty({ title = 'Nothing here yet', children }) {
+  return (
+    <div className="empty">
+      <b>{title}</b>
+      {children}
+    </div>
+  )
+}
+
+export function Field({ label, hint, children }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+      {hint && <small>{hint}</small>}
+    </label>
+  )
+}
+
+export function SearchInput({ value, onChange, placeholder = 'Search' }) {
+  return (
+    <div className="search grow">
+      <Search size={16} aria-hidden="true" />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+    </div>
+  )
+}
+
+/* ---------- Modal ---------- */
+export function Modal({ title, onClose, children, footer, wide }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return createPortal(
+    <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
+        <header>
+          <h2>{title}</h2>
+          <button className="icon-btn no-print" onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
+        </header>
+        <div className="modal-body print-area">{children}</div>
+        {footer && <footer className="no-print">{footer}</footer>}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/* ---------- Data table with sorting and paging ---------- */
+export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty = 'Nothing to show', initialSort = null }) {
+  const [page, setPage] = useState(0)
+  const [sort, setSort] = useState(initialSort)
+
+  const sorted = useMemo(() => {
+    if (!sort) return rows
+    const col = columns.find((c) => c.key === sort.key)
+    if (!col) return rows
+    const val = col.sortValue || ((r) => r[col.key])
+    const dir = sort.dir === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      const x = val(a)
+      const y = val(b)
+      return (x > y ? 1 : x < y ? -1 : 0) * dir
+    })
+  }, [rows, sort, columns])
+
+  useEffect(() => setPage(0), [rows.length])
+
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
+  const current = Math.min(page, pages - 1)
+  const visible = sorted.slice(current * pageSize, current * pageSize + pageSize)
+
+  const toggleSort = (col) => {
+    if (!(col.sortValue || col.sortable)) return
+    setSort((s) => (s && s.key === col.key ? { key: col.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: col.key, dir: 'asc' }))
+  }
+
+  if (rows.length === 0) {
+    return (
+      <div className="table-wrap">
+        <Empty title={empty} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="table-wrap">
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              {columns.map((c) => {
+                const canSort = c.sortValue || c.sortable
+                return (
+                  <th
+                    key={c.key}
+                    className={`${c.align === 'right' ? 'right' : ''} ${canSort ? 'sortable' : ''}`}
+                    onClick={() => toggleSort(c)}
+                    aria-sort={sort && sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  >
+                    {c.header}
+                    {sort && sort.key === c.key && (sort.dir === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />)}
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => (
+              <tr key={r[rowKey]}>
+                {columns.map((c) => (
+                  <td key={c.key} className={c.align === 'right' ? 'right' : ''}>
+                    {c.render ? c.render(r) : r[c.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && (
+        <div className="pager">
+          <span>
+            {current * pageSize + 1}-{Math.min((current + 1) * pageSize, sorted.length)} of {sorted.length}
+          </span>
+          <div className="actions">
+            <button className="icon-btn" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">
+              <ChevronLeft size={18} />
+            </button>
+            <button className="icon-btn" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">
+              <ChevronRight size={18} />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

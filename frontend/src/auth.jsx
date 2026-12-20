@@ -1,0 +1,86 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { api } from './api.js'
+
+// Same names as the Java enum com.scim.model.Role
+export const ROLE = {
+  OWNER: 'OWNER',
+  WAREHOUSE_MANAGER: 'WAREHOUSE_MANAGER',
+  WAREHOUSE_EMPLOYEE: 'WAREHOUSE_EMPLOYEE',
+  PROCUREMENT_MANAGER: 'PROCUREMENT_MANAGER',
+  PROCUREMENT_EMPLOYEE: 'PROCUREMENT_EMPLOYEE',
+  ADMIN: 'ADMIN',
+}
+
+// Which roles may do what. The backend enforces the same rules; the UI uses this to hide buttons.
+export const PERM = {
+  productWrite: [ROLE.WAREHOUSE_MANAGER],
+  warehouseWrite: [ROLE.WAREHOUSE_MANAGER],
+  supplierWrite: [ROLE.PROCUREMENT_EMPLOYEE, ROLE.PROCUREMENT_MANAGER],
+  stockOps: [ROLE.WAREHOUSE_EMPLOYEE, ROLE.WAREHOUSE_MANAGER],
+  poCreate: [ROLE.PROCUREMENT_EMPLOYEE, ROLE.PROCUREMENT_MANAGER],
+  poDecide: [ROLE.PROCUREMENT_MANAGER, ROLE.OWNER],
+  poSend: [ROLE.PROCUREMENT_EMPLOYEE, ROLE.PROCUREMENT_MANAGER],
+  poReceive: [ROLE.WAREHOUSE_EMPLOYEE, ROLE.WAREHOUSE_MANAGER],
+  audit: [ROLE.OWNER, ROLE.ADMIN, ROLE.WAREHOUSE_MANAGER],
+  users: [ROLE.ADMIN],
+}
+
+const AuthContext = createContext(null)
+export const useAuth = () => useContext(AuthContext)
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null)
+  const [roles, setRoles] = useState({})
+  const [ready, setReady] = useState(false)
+
+  const loadRoles = useCallback(async () => {
+    try {
+      setRoles(await api.get('/api/roles'))
+    } catch {
+      setRoles({})
+    }
+  }, [])
+
+  useEffect(() => {
+    api
+      .get('/api/me')
+      .then(async (u) => {
+        setUser(u)
+        await loadRoles()
+      })
+      .catch(() => setUser(null))
+      .finally(() => setReady(true))
+  }, [loadRoles])
+
+  useEffect(() => {
+    const expired = () => setUser(null)
+    window.addEventListener('auth:expired', expired)
+    return () => window.removeEventListener('auth:expired', expired)
+  }, [])
+
+  const login = useCallback(
+    async (username, password) => {
+      const u = await api.post('/api/login', { username, password })
+      setUser(u)
+      await loadRoles()
+    },
+    [loadRoles],
+  )
+
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/api/logout')
+    } catch {
+      /* ignore */
+    }
+    setUser(null)
+  }, [])
+
+  const can = useCallback((perm) => !!user && PERM[perm].includes(user.role), [user])
+
+  const value = useMemo(
+    () => ({ user, roles, ready, login, logout, can, roleLabel: (r) => roles[r] || r }),
+    [user, roles, ready, login, logout, can],
+  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
