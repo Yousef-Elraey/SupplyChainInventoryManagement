@@ -34,6 +34,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 /** Products, suppliers and warehouses. The controller only checks the role and calls the service. */
 @RestController
 @RequestMapping("/api")
@@ -48,6 +50,13 @@ public class CatalogController {
     private final WarehouseService warehouseService;
 
     // ---------- products ----------
+    @GetMapping("/products/categories")
+    @Operation(summary = "List the product categories",
+            description = "The distinct categories in use, sorted: for filter dropdowns. Any logged-in user. Status 200.")
+    public ResponseEntity<List<String>> listCategories() {
+        return ResponseEntity.ok(productService.categories());
+    }
+
     @GetMapping("/products")
     @Operation(summary = "List products (paged)", description = "Any logged-in user. Status 200.")
     public ResponseEntity<PageResponse<Product>> listProducts(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
@@ -57,7 +66,8 @@ public class CatalogController {
     @PostMapping("/products/search")
     @Operation(summary = "Search products (filter, sort, page)",
             description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND. "
-                    + "sortBy is a product field such as name, code or category; direction is asc or desc. Status 200.")
+                    + "lowStockOnly=true keeps only products below their minimum stock. "
+                    + "sortBy is a product field such as name, code, category or minStock; direction is asc or desc. Status 200.")
     public ResponseEntity<PageResponse<Product>> searchProducts(@ParameterObject SearchProductRequest request,
                                                                 @RequestParam(defaultValue = "0") int page,
                                                                 @RequestParam(defaultValue = "10") int size,

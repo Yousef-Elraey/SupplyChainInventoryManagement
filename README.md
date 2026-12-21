@@ -89,27 +89,28 @@ Libraries: React 18, React Router 7, Recharts 3, lucide-react (icons), IBM Plex 
 | Page            | What you can do                                                                                   |
 |-----------------|---------------------------------------------------------------------------------------------------|
 | Dashboard       | KPIs, chart of stock vs minimum level, units per warehouse, order pipeline, low-stock list with a one-click "Create order" (quantity pre-filled with the suggested reorder), recent movements |
-| Products        | Search, category filter, "low stock only", sortable columns, add product, change minimum stock     |
+| Products        | Search, category filter, "Low stock only" filter, sortable columns and paging (all by the backend), add product, change minimum stock |
 | Stock           | Stock per warehouse and movement history, both searched / sorted / paged by the backend (movements also filter by type and date range), Receive / Issue / Count (adjust) / Transfer dialogs that show the quantity available |
 | Purchase orders | Status chips with counts, supplier and date-range filters (all by the backend), create order with several products, order detail with progress steps, Approve / Reject / Send / Receive goods by role, Print or Save as PDF |
 | Suppliers       | Search, sort and paging by the backend, add new                                                   |
-| Warehouses      | List, add new                                                                                     |
+| Warehouses      | Search by name or location, location filter, sort, paging (by the backend), add new               |
 | Audit log       | Whole history, newest first; search by user or details, filter by action and date range, sort, page (all by the backend) |
-| Users           | Add accounts and choose a role (the role list comes from the Java `Role` enum via `/api/roles`)   |
+| Users           | Search by username or name, role filter, sort, paging (by the backend), add accounts and choose a role (the role list comes from the Java `Role` enum via `/api/roles`) |
 
 Every role sees only its own menu items and buttons; the backend still enforces the same rules, so hiding a button is
 only for convenience. The layout works on phones (menu becomes a slide-in drawer).
 
 **How the frontend uses the backend's pagination.** The login token is kept in the browser's `localStorage`; when the
 backend answers 401 (token expired or invalid) the UI returns to the login page and says why.
-- **Server-searched lists** (audit log, stock levels, stock movements, purchase orders, suppliers) use the
+- **Server-searched lists** (products, warehouses, users, suppliers, purchase orders, stock levels, stock movements,
+  audit log) use the
   `POST .../search` endpoints through the `useServerTable` hook: it keeps the filters, page and sort, waits a moment
   after typing before asking the backend, and returns `rows` plus a `server` object for `DataTable`. In this *server
   mode* the table shows one page, and a column is sortable when it has a `sortKey` (the backend field name, e.g.
   `product.name`). `api.search(url, filters, { page, size, sortBy, direction })` is the call underneath.
-- **Small reference lists** (products, warehouses, users, and the dropdowns on other pages) are loaded with
-  `api.getAll(url)`, which reads every page (100 rows each) and returns one array. Products stays on this path because
-  its "low stock only" filter and quantity column are computed from the stock of all warehouses.
+- **Small lookups** are loaded with `api.getAll(url)`, which reads every page (100 rows each) and returns one array:
+  the product / supplier / warehouse dropdowns in dialogs, the stock totals shown next to products and warehouses
+  ("In stock", "Products stored", "Total units"; so those columns cannot be sorted by the backend), and the Dashboard.
 - Any 2xx status is a success (200 OK, 201 Created); errors come back as `{"message": "..."}`.
 
 ## Backend structure (`backend/`)
@@ -207,7 +208,9 @@ Swagger); empty ones are ignored and the rest are combined with AND. Paging and 
 an unknown field is a 400). The response is the same page envelope as the list endpoints. Text filters ignore
 upper/lower case and match any part of the text; `keyword` searches several columns at once; dates are `yyyy-MM-dd`
 and include the whole day. Code: `dto/Search*Request`, `specification/*Specification` (+ shared `Specs`), and
-`search(...)` in each service.
+`search(...)` in each service. `/products/search` also takes `lowStockOnly=true` (total stock in all warehouses below the
+minimum level, a subquery in `ProductSpecification`), and `GET /api/products/categories` lists the categories in use
+for filter dropdowns.
 
 **HTTP status codes.** Every controller method returns a `ResponseEntity`. `POST` calls that create something
 (`/products`, `/suppliers`, `/warehouses`, `/users`, `/purchase-orders`) answer **201 Created** with the new object;
@@ -221,7 +224,7 @@ http://localhost:8080/v3/api-docs. Turn both off in production with `springdoc.a
 `springdoc.swagger-ui.enabled=false`.
 
 ## Main REST endpoints
-`POST /api/login` `POST /api/logout` `GET /api/me` `GET /api/roles` `GET|POST /api/products` `PUT /api/products/{id}/min-stock`
+`POST /api/login` `POST /api/logout` `GET /api/me` `GET /api/roles` `GET|POST /api/products` `GET /api/products/categories` `PUT /api/products/{id}/min-stock`
 `GET|POST /api/suppliers` `GET|POST /api/warehouses`
 `GET /api/stock` `GET /api/stock/low` `GET /api/stock/movements` `POST /api/stock/{in|out|adjust|transfer}`
 `GET|POST /api/purchase-orders` `POST /api/purchase-orders/{id}/{approve|reject|send|receive}`

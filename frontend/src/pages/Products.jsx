@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Pencil, Plus } from 'lucide-react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useApi } from '../useApi.js'
+import { useServerTable } from '../useServerTable.js'
 import { Badge, Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 import { totalsByProduct } from '../utils.js'
 
@@ -75,37 +76,42 @@ function MinStockModal({ product, onClose, onDone }) {
 
 export default function Products() {
   const { can } = useAuth()
-  const { data, loading, error, reload } = useApi(async () => {
-    const [products, levels] = await Promise.all([api.getAll('/api/products'), api.getAll('/api/stock')])
-    return { products, totals: totalsByProduct(levels) }
+
+  // Two small lookups: the categories for the filter, and the stock totals for the "In stock" column
+  const lookups = useApi(async () => {
+    const [categories, levels] = await Promise.all([api.get('/api/products/categories'), api.getAll('/api/stock')])
+    return { categories, totals: totalsByProduct(levels) }
   }, [])
-  const [q, setQ] = useState('')
-  const [category, setCategory] = useState('')
-  const [lowOnly, setLowOnly] = useState(false)
+
+  // The products are searched, sorted and paged by the backend (POST /api/products/search)
+  const t = useServerTable({
+    url: '/api/products/search',
+    size: 10,
+    initialFilters: { keyword: '', category: '', lowStockOnly: '' },
+    initialSort: { key: 'code', dir: 'asc' },
+  })
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(null)
 
-  const categories = useMemo(() => [...new Set((data?.products || []).map((p) => p.category).filter(Boolean))].sort(), [data])
-  const rows = useMemo(() => {
-    if (!data) return []
-    const term = q.trim().toLowerCase()
-    return data.products
-      .map((p) => ({ ...p, stock: data.totals[p.id] || 0 }))
-      .filter((p) => !term || p.name.toLowerCase().includes(term) || p.code.toLowerCase().includes(term))
-      .filter((p) => !category || p.category === category)
-      .filter((p) => !lowOnly || p.stock < p.minStock)
-  }, [data, q, category, lowOnly])
+  if (lookups.error && !lookups.data) return <ErrorState message={lookups.error} onRetry={lookups.reload} />
+  if (t.error && !t.data) return <ErrorState message={t.error} onRetry={t.reload} />
+  if (lookups.loading || t.loading) return <Spinner />
 
-  if (loading) return <Spinner />
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />
+  const refresh = () => {
+    t.reload()
+    lookups.reload() // a new category or changed stock
+  }
+  const { categories, totals } = lookups.data
+  const rows = t.rows.map((p) => ({ ...p, stock: totals[p.id] || 0 }))
 
   const columns = [
-    { key: 'code', header: 'Code', sortable: true, render: (p) => <span className="mono">{p.code}</span> },
-    { key: 'name', header: 'Name', sortable: true },
-    { key: 'category', header: 'Category', sortable: true },
-    { key: 'unit', header: 'Unit' },
-    { key: 'stock', header: 'In stock', align: 'right', sortable: true, render: (p) => <span className="num">{p.stock}</span> },
-    { key: 'minStock', header: 'Minimum', align: 'right', sortable: true, render: (p) => <span className="num">{p.minStock}</span> },
+    { key: 'code', header: 'Code', sortKey: 'code', render: (p) => <span className="mono">{p.code}</span> },
+    { key: 'name', header: 'Name', sortKey: 'name' },
+    { key: 'category', header: 'Category', sortKey: 'category' },
+    { key: 'unit', header: 'Unit', sortKey: 'unit' },
+    // "In stock" is the sum over all warehouses, which the backend cannot sort by
+    { key: 'stock', header: 'In stock', align: 'right', render: (p) => <span className="num">{p.stock}</span> },
+    { key: 'minStock', header: 'Minimum', align: 'right', sortKey: 'minStock', render: (p) => <span className="num">{p.minStock}</span> },
     { key: 'status', header: 'Status', render: (p) => (p.stock < p.minStock ? <Badge tone="amber">Low stock</Badge> : <Badge tone="green">OK</Badge>) },
     {
       key: 'act',
@@ -117,20 +123,29 @@ export default function Products() {
 
   return (
     <>
-      <PageHeader title="Products" subtitle={`${data.products.length} products in the catalog`}>
+      <PageHeader title="Products" subtitle={`${t.data.totalElements} ${t.hasFilters ? 'found' : 'products in the catalog'}`}>
         {can('productWrite') && <Button icon={Plus} onClick={() => setAdding(true)}>Add product</Button>}
       </PageHeader>
       <div className="toolbar">
-        <SearchInput value={q} onChange={setQ} placeholder="Search by name or code" />
-        <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
+        <SearchInput value={t.filters.keyword} onChange={(v) => t.setFilter('keyword', v)} placeholder="Search by name or code" />
+        <select value={t.filters.category} onChange={(e) => t.setFilter('category', e.target.value, true)} aria-label="Category">
           <option value="">All categories</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
-        <label className="check"><input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} /> Low stock only</label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={t.filters.lowStockOnly === 'true'}
+            onChange={(e) => t.setFilter('lowStockOnly', e.target.checked ? 'true' : '', true)}
+          />{' '}
+          Low stock only
+        </label>
+        {t.hasFilters && <Button variant="secondary" size="sm" onClick={t.clearFilters}>Clear filters</Button>}
       </div>
-      <DataTable columns={columns} rows={rows} pageSize={10} empty="No products match your search." initialSort={{ key: 'code', dir: 'asc' }} />
-      {adding && <AddProductModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} />}
-      {editing && <MinStockModal product={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload() }} />}
+      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
+      <DataTable columns={columns} rows={rows} empty="No products match your search." server={t.server} />
+      {adding && <AddProductModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh() }} />}
+      {editing && <MinStockModal product={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); refresh() }} />}
     </>
   )
 }

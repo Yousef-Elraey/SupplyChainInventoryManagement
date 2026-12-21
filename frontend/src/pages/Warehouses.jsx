@@ -3,7 +3,8 @@ import { Plus } from 'lucide-react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useApi } from '../useApi.js'
-import { Button, DataTable, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '../components/ui.jsx'
+import { useServerTable } from '../useServerTable.js'
+import { Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 
 function AddWarehouseModal({ onClose, onDone }) {
   const toast = useToast()
@@ -33,30 +34,64 @@ function AddWarehouseModal({ onClose, onDone }) {
 
 export default function Warehouses() {
   const { can } = useAuth()
-  const { data, loading, error, reload } = useApi(async () => {
-    const [warehouses, levels] = await Promise.all([api.getAll('/api/warehouses'), api.getAll('/api/stock')])
-    return warehouses.map((w) => {
-      const own = levels.filter((l) => l.warehouse.id === w.id)
-      return { ...w, products: own.length, units: own.reduce((a, l) => a + l.quantity, 0) }
+
+  // Products stored and total units per warehouse, worked out from the stock levels: { warehouseId: { products, units } }
+  const stats = useApi(async () => {
+    const levels = await api.getAll('/api/stock')
+    const result = {}
+    levels.forEach((l) => {
+      const s = result[l.warehouse.id] || { products: 0, units: 0 }
+      s.products += 1
+      s.units += l.quantity
+      result[l.warehouse.id] = s
     })
+    return result
   }, [])
+
+  // The warehouses are searched, sorted and paged by the backend (POST /api/warehouses/search)
+  const t = useServerTable({
+    url: '/api/warehouses/search',
+    size: 10,
+    initialFilters: { keyword: '', location: '' },
+    initialSort: { key: 'name', dir: 'asc' },
+  })
   const [adding, setAdding] = useState(false)
 
-  if (loading) return <Spinner />
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />
+  if (stats.error && !stats.data) return <ErrorState message={stats.error} onRetry={stats.reload} />
+  if (t.error && !t.data) return <ErrorState message={t.error} onRetry={t.reload} />
+  if (stats.loading || t.loading) return <Spinner />
+
+  const refresh = () => {
+    t.reload()
+    stats.reload()
+  }
+  const rows = t.rows.map((w) => ({ ...w, products: stats.data[w.id]?.products ?? 0, units: stats.data[w.id]?.units ?? 0 }))
   const columns = [
-    { key: 'name', header: 'Warehouse', sortable: true, render: (w) => <b>{w.name}</b> },
-    { key: 'location', header: 'Location' },
+    { key: 'name', header: 'Warehouse', sortKey: 'name', render: (w) => <b>{w.name}</b> },
+    { key: 'location', header: 'Location', sortKey: 'location' },
     { key: 'products', header: 'Products stored', align: 'right', render: (w) => <span className="num">{w.products}</span> },
-    { key: 'units', header: 'Total units', align: 'right', sortable: true, render: (w) => <b className="num">{w.units}</b> },
+    { key: 'units', header: 'Total units', align: 'right', render: (w) => <b className="num">{w.units}</b> },
   ]
   return (
     <>
-      <PageHeader title="Warehouses" subtitle={`${data.length} warehouses`}>
+      <PageHeader title="Warehouses" subtitle={`${t.data.totalElements} ${t.hasFilters ? 'found' : 'warehouses'}`}>
         {can('warehouseWrite') && <Button icon={Plus} onClick={() => setAdding(true)}>Add warehouse</Button>}
       </PageHeader>
-      <DataTable columns={columns} rows={data} empty="No warehouses yet." />
-      {adding && <AddWarehouseModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} />}
+      <div className="toolbar">
+        <SearchInput value={t.filters.keyword} onChange={(v) => t.setFilter('keyword', v)} placeholder="Search by name or location" />
+        <input
+          type="search"
+          value={t.filters.location}
+          onChange={(e) => t.setFilter('location', e.target.value)}
+          placeholder="Filter by location"
+          aria-label="Filter by location"
+          style={{ width: 'auto' }}
+        />
+        {t.hasFilters && <Button variant="secondary" size="sm" onClick={t.clearFilters}>Clear filters</Button>}
+      </div>
+      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
+      <DataTable columns={columns} rows={rows} empty="No warehouses found." server={t.server} />
+      {adding && <AddWarehouseModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh() }} />}
     </>
   )
 }

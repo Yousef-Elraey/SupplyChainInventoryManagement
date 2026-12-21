@@ -17,6 +17,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class ProductService {
@@ -34,9 +36,15 @@ public class ProductService {
         Specification<Product> specification = Specification.where(ProductSpecification.hasKeyword(request.getKeyword()))
                 .and(ProductSpecification.hasName(request.getName()))
                 .and(ProductSpecification.hasCode(request.getCode()))
-                .and(ProductSpecification.hasCategory(request.getCategory()));
+                .and(ProductSpecification.hasCategory(request.getCategory()))
+                .and(ProductSpecification.isLowStock(request.getLowStockOnly()));
 
         return PageResponse.of(products.findAll(specification, pageable));
+    }
+
+    /** The categories that are in use, sorted, for filter dropdowns. */
+    public List<String> categories() {
+        return products.findCategories();
     }
 
     @Transactional

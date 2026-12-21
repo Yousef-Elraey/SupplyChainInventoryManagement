@@ -16,4 +16,6 @@ public class SearchProductRequest {
     private String code;
     @Schema(description = "Exact category (ignores upper/lower case)")
     private String category;
+    @Schema(description = "true = only products whose total stock in all warehouses is below their minimum level")
+    private Boolean lowStockOnly;
 }

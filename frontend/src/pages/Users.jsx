@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { useApi } from '../useApi.js'
-import { Badge, Button, DataTable, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '../components/ui.jsx'
+import { useServerTable } from '../useServerTable.js'
+import { Badge, Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 
 function AddUserModal({ roles, onClose, onDone }) {
   const toast = useToast()
@@ -42,23 +42,38 @@ function AddUserModal({ roles, onClose, onDone }) {
 
 export default function UsersPage() {
   const { roles, roleLabel } = useAuth()
-  const { data, loading, error, reload } = useApi(() => api.getAll('/api/users'), [])
+  // The users are searched, sorted and paged by the backend (POST /api/users/search)
+  const t = useServerTable({
+    url: '/api/users/search',
+    size: 10,
+    initialFilters: { keyword: '', role: '' },
+    initialSort: { key: 'username', dir: 'asc' },
+  })
   const [adding, setAdding] = useState(false)
 
-  if (loading) return <Spinner />
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />
+  if (t.loading) return <Spinner />
+  if (t.error && !t.data) return <ErrorState message={t.error} onRetry={t.reload} />
   const columns = [
-    { key: 'username', header: 'Username', sortable: true, render: (u) => <span className="mono">{u.username}</span> },
-    { key: 'fullName', header: 'Full name', sortable: true },
-    { key: 'role', header: 'Role', render: (u) => <Badge tone="blue">{roleLabel(u.role)}</Badge> },
+    { key: 'username', header: 'Username', sortKey: 'username', render: (u) => <span className="mono">{u.username}</span> },
+    { key: 'fullName', header: 'Full name', sortKey: 'fullName' },
+    { key: 'role', header: 'Role', sortKey: 'role', render: (u) => <Badge tone="blue">{roleLabel(u.role)}</Badge> },
   ]
   return (
     <>
-      <PageHeader title="Users" subtitle="Accounts and their roles. A role decides what each person can see and do.">
+      <PageHeader title="Users" subtitle={`${t.data.totalElements} ${t.hasFilters ? 'found' : 'accounts'}. A role decides what each person can see and do.`}>
         <Button icon={UserPlus} onClick={() => setAdding(true)}>Add user</Button>
       </PageHeader>
-      <DataTable columns={columns} rows={data} empty="No users." initialSort={{ key: 'username', dir: 'asc' }} />
-      {adding && <AddUserModal roles={roles} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload() }} />}
+      <div className="toolbar">
+        <SearchInput value={t.filters.keyword} onChange={(v) => t.setFilter('keyword', v)} placeholder="Search by username or name" />
+        <select value={t.filters.role} onChange={(e) => t.setFilter('role', e.target.value, true)} aria-label="Role">
+          <option value="">All roles</option>
+          {Object.entries(roles).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        {t.hasFilters && <Button variant="secondary" size="sm" onClick={t.clearFilters}>Clear filters</Button>}
+      </div>
+      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
+      <DataTable columns={columns} rows={t.rows} empty="No users match these filters." server={t.server} />
+      {adding && <AddUserModal roles={roles} onClose={() => setAdding(false)} onDone={() => { setAdding(false); t.reload() }} />}
     </>
   )
 }
