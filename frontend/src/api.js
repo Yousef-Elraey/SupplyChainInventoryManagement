@@ -43,8 +43,9 @@ async function request(method, url, body) {
   try {
     data = await res.json()
   } catch {
-    /* empty body */
+    /* no body, for example 204 No Content */
   }
+  // Any 2xx is a success: 200 OK, 201 Created (a new product, supplier, warehouse, user or order), 204 No Content.
   if (!res.ok) {
     // 401 = the token is missing, invalid or expired. A wrong password on the login form is also a 401,
     // but that is not a lost session, so the login call is left out.
@@ -77,6 +78,14 @@ export const api = {
 
   /** One page of a list endpoint. `sort` is optional, for example 'name,asc'. */
   getPage: (url, { page = 0, size = 20, sort } = {}) => request('GET', withQuery(url, { page, size, sort })),
+
+  /**
+   * Filter + sort + page in one call to a POST .../search endpoint. `filters` is an object such as
+   * { keyword: 'bolt', status: 'SENT' }; empty values are left out. `sortBy` is a backend field name
+   * ('name', 'product.name', ...) and `direction` is 'asc' or 'desc'. Returns one page.
+   */
+  search: (url, filters = {}, { page = 0, size = 10, sortBy, direction } = {}) =>
+    request('POST', withQuery(url, { ...filters, page, size, sortBy, direction }), {}),
 
   /**
    * Every row of a list endpoint: reads all pages and returns one array.

@@ -2,10 +2,10 @@ package com.scim.controller;
 
 import com.scim.dto.MinStockRequest;
 import com.scim.dto.PageResponse;
+import com.scim.dto.ProductRequest;
 import com.scim.dto.SearchProductRequest;
 import com.scim.dto.SearchSupplierRequest;
 import com.scim.dto.SearchWarehouseRequest;
-import com.scim.dto.ProductRequest;
 import com.scim.dto.SupplierRequest;
 import com.scim.dto.WarehouseRequest;
 import com.scim.model.Product;
@@ -15,11 +15,14 @@ import com.scim.service.ProductService;
 import com.scim.service.SupplierService;
 import com.scim.service.WarehouseService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,84 +49,87 @@ public class CatalogController {
 
     // ---------- products ----------
     @GetMapping("/products")
-    @Operation(summary = "List products (paged)", description = "Any logged-in user.")
-    public PageResponse<Product> listProducts(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
-        return PageResponse.of(productService.list(pageable));
+    @Operation(summary = "List products (paged)", description = "Any logged-in user. Status 200.")
+    public ResponseEntity<PageResponse<Product>> listProducts(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(PageResponse.of(productService.list(pageable)));
     }
 
     @PostMapping("/products/search")
     @Operation(summary = "Search products (filter, sort, page)",
             description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND. "
-                    + "sortBy is a product field such as name, code or category; direction is asc or desc.")
-    public PageResponse<Product> searchProducts(@ParameterObject SearchProductRequest request,
-                                                @RequestParam(defaultValue = "0") int page,
-                                                @RequestParam(defaultValue = "10") int size,
-                                                @RequestParam(defaultValue = "id") String sortBy,
-                                                @RequestParam(defaultValue = "asc") String direction) {
-        return productService.search(request, page, size, sortBy, direction);
+                    + "sortBy is a product field such as name, code or category; direction is asc or desc. Status 200.")
+    public ResponseEntity<PageResponse<Product>> searchProducts(@ParameterObject SearchProductRequest request,
+                                                                @RequestParam(defaultValue = "0") int page,
+                                                                @RequestParam(defaultValue = "10") int size,
+                                                                @RequestParam(defaultValue = "id") String sortBy,
+                                                                @RequestParam(defaultValue = "asc") String direction) {
+        return ResponseEntity.ok(productService.search(request, page, size, sortBy, direction));
     }
 
     @PostMapping("/products")
     @PreAuthorize(WAREHOUSE_MANAGER)
     @Operation(summary = "Add a product", description = "Allowed roles: WAREHOUSE_MANAGER.")
-    public Product addProduct(@RequestBody ProductRequest request, Authentication authentication) {
-        return productService.add(request, authentication.getName());
+    @ApiResponse(responseCode = "201", description = "Product created")
+    public ResponseEntity<Product> addProduct(@RequestBody ProductRequest request, Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(productService.add(request, authentication.getName()));
     }
 
     @PutMapping("/products/{id}/min-stock")
     @PreAuthorize(WAREHOUSE_MANAGER)
-    @Operation(summary = "Set the minimum stock of a product", description = "Allowed roles: WAREHOUSE_MANAGER.")
-    public Product setMinStock(@PathVariable Long id, @RequestBody MinStockRequest request, Authentication authentication) {
-        return productService.setMinStock(id, request, authentication.getName());
+    @Operation(summary = "Set the minimum stock of a product", description = "Allowed roles: WAREHOUSE_MANAGER. Status 200.")
+    public ResponseEntity<Product> setMinStock(@PathVariable Long id, @RequestBody MinStockRequest request, Authentication authentication) {
+        return ResponseEntity.ok(productService.setMinStock(id, request, authentication.getName()));
     }
 
     // ---------- suppliers ----------
     @GetMapping("/suppliers")
-    @Operation(summary = "List suppliers (paged)", description = "Any logged-in user.")
-    public PageResponse<Supplier> listSuppliers(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
-        return PageResponse.of(supplierService.list(pageable));
+    @Operation(summary = "List suppliers (paged)", description = "Any logged-in user. Status 200.")
+    public ResponseEntity<PageResponse<Supplier>> listSuppliers(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(PageResponse.of(supplierService.list(pageable)));
     }
 
     @PostMapping("/suppliers/search")
     @Operation(summary = "Search suppliers (filter, sort, page)",
-            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND.")
-    public PageResponse<Supplier> searchSuppliers(@ParameterObject SearchSupplierRequest request,
-                                                  @RequestParam(defaultValue = "0") int page,
-                                                  @RequestParam(defaultValue = "10") int size,
-                                                  @RequestParam(defaultValue = "id") String sortBy,
-                                                  @RequestParam(defaultValue = "asc") String direction) {
-        return supplierService.search(request, page, size, sortBy, direction);
+            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND. Status 200.")
+    public ResponseEntity<PageResponse<Supplier>> searchSuppliers(@ParameterObject SearchSupplierRequest request,
+                                                                  @RequestParam(defaultValue = "0") int page,
+                                                                  @RequestParam(defaultValue = "10") int size,
+                                                                  @RequestParam(defaultValue = "id") String sortBy,
+                                                                  @RequestParam(defaultValue = "asc") String direction) {
+        return ResponseEntity.ok(supplierService.search(request, page, size, sortBy, direction));
     }
 
     @PostMapping("/suppliers")
     @PreAuthorize(PROCUREMENT)
     @Operation(summary = "Add a supplier", description = "Allowed roles: PROCUREMENT_EMPLOYEE, PROCUREMENT_MANAGER.")
-    public Supplier addSupplier(@RequestBody SupplierRequest request, Authentication authentication) {
-        return supplierService.add(request, authentication.getName());
+    @ApiResponse(responseCode = "201", description = "Supplier created")
+    public ResponseEntity<Supplier> addSupplier(@RequestBody SupplierRequest request, Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(supplierService.add(request, authentication.getName()));
     }
 
     // ---------- warehouses ----------
     @GetMapping("/warehouses")
-    @Operation(summary = "List warehouses (paged)", description = "Any logged-in user.")
-    public PageResponse<Warehouse> listWarehouses(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
-        return PageResponse.of(warehouseService.list(pageable));
+    @Operation(summary = "List warehouses (paged)", description = "Any logged-in user. Status 200.")
+    public ResponseEntity<PageResponse<Warehouse>> listWarehouses(@ParameterObject @PageableDefault(sort = "id") Pageable pageable) {
+        return ResponseEntity.ok(PageResponse.of(warehouseService.list(pageable)));
     }
 
     @PostMapping("/warehouses/search")
     @Operation(summary = "Search warehouses (filter, sort, page)",
-            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND.")
-    public PageResponse<Warehouse> searchWarehouses(@ParameterObject SearchWarehouseRequest request,
-                                                    @RequestParam(defaultValue = "0") int page,
-                                                    @RequestParam(defaultValue = "10") int size,
-                                                    @RequestParam(defaultValue = "id") String sortBy,
-                                                    @RequestParam(defaultValue = "asc") String direction) {
-        return warehouseService.search(request, page, size, sortBy, direction);
+            description = "Any logged-in user. Filters are query parameters; empty ones are ignored and the rest are combined with AND. Status 200.")
+    public ResponseEntity<PageResponse<Warehouse>> searchWarehouses(@ParameterObject SearchWarehouseRequest request,
+                                                                    @RequestParam(defaultValue = "0") int page,
+                                                                    @RequestParam(defaultValue = "10") int size,
+                                                                    @RequestParam(defaultValue = "id") String sortBy,
+                                                                    @RequestParam(defaultValue = "asc") String direction) {
+        return ResponseEntity.ok(warehouseService.search(request, page, size, sortBy, direction));
     }
 
     @PostMapping("/warehouses")
     @PreAuthorize(WAREHOUSE_MANAGER)
     @Operation(summary = "Add a warehouse", description = "Allowed roles: WAREHOUSE_MANAGER.")
-    public Warehouse addWarehouse(@RequestBody WarehouseRequest request, Authentication authentication) {
-        return warehouseService.add(request, authentication.getName());
+    @ApiResponse(responseCode = "201", description = "Warehouse created")
+    public ResponseEntity<Warehouse> addWarehouse(@RequestBody WarehouseRequest request, Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(warehouseService.add(request, authentication.getName()));
     }
 }

@@ -90,6 +90,16 @@ export function SearchInput({ value, onChange, placeholder = 'Search' }) {
   )
 }
 
+/** A labelled date input for filter bars. The value is yyyy-MM-dd, or '' when empty. */
+export function DateField({ label, value, onChange, min, max }) {
+  return (
+    <label className="muted" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+      {label}
+      <input type="date" value={value} min={min || undefined} max={max || undefined} onChange={(e) => onChange(e.target.value)} style={{ width: 'auto' }} />
+    </label>
+  )
+}
+
 /* ---------- Modal ---------- */
 export function Modal({ title, onClose, children, footer, wide }) {
   useEffect(() => {
@@ -117,8 +127,9 @@ export function Modal({ title, onClose, children, footer, wide }) {
 /* ---------- Data table with sorting and paging ---------- */
 /**
  * Client mode (default): `rows` holds every row; the table sorts and pages them in the browser.
- * Server mode: pass server={{ page, size, totalElements, totalPages, onPageChange }} and `rows` = the current page only.
- * The backend then does the paging. Column sorting is off in this mode, because it could only reorder the visible page.
+ * Server mode: pass server={{ page, size, totalElements, totalPages, onPageChange, sort, onSortChange }} and `rows` = the
+ * current page only. The backend then does the paging and sorting. A column is sortable in this mode when it has a
+ * `sortKey` (the backend field name, e.g. 'product.name'); clicking it calls onSortChange(sortKey).
  */
 export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty = 'Nothing to show', initialSort = null, server = null }) {
   const isServer = !!server
@@ -148,7 +159,11 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
   const goTo = (p) => (isServer ? server.onPageChange(p) : setPage(p))
 
   const toggleSort = (col) => {
-    if (isServer || !(col.sortValue || col.sortable)) return
+    if (isServer) {
+      if (col.sortKey && server.onSortChange) server.onSortChange(col.sortKey)
+      return
+    }
+    if (!(col.sortValue || col.sortable)) return
     setSort((s) => (s && s.key === col.key ? { key: col.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: col.key, dir: 'asc' }))
   }
 
@@ -167,16 +182,19 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
           <thead>
             <tr>
               {columns.map((c) => {
-                const canSort = !isServer && (c.sortValue || c.sortable)
+                const canSort = isServer ? !!c.sortKey : !!(c.sortValue || c.sortable)
+                const active = isServer
+                  ? c.sortKey && server.sort && server.sort.key === c.sortKey ? server.sort : null
+                  : sort && sort.key === c.key ? sort : null
                 return (
                   <th
                     key={c.key}
                     className={`${c.align === 'right' ? 'right' : ''} ${canSort ? 'sortable' : ''}`}
                     onClick={() => toggleSort(c)}
-                    aria-sort={sort && sort.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                    aria-sort={active ? (active.dir === 'asc' ? 'ascending' : 'descending') : undefined}
                   >
                     {c.header}
-                    {sort && sort.key === c.key && (sort.dir === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />)}
+                    {active && (active.dir === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />)}
                   </th>
                 )
               })}

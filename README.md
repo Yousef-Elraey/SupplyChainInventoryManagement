@@ -78,6 +78,7 @@ src/
                      error handling, and the paging helpers getPage() / getAll()
   auth.jsx           login state, ROLE names (same as the Java enum) and PERM rules that hide buttons by role
   useApi.js          small hook: load data, loading / error states, reload
+  useServerTable.js  hook for lists that the backend searches, sorts and pages (filters, page, sort, loading, error)
   components/        ui.jsx (Button, Modal, DataTable with sorting + paging, Toasts, ...) and Layout.jsx (sidebar)
   pages/             Login, Dashboard, Products, Stock, Orders, Suppliers, Warehouses, Audit, Users
   styles.css         design tokens (colors, fonts, spacing) and all component styles
@@ -89,10 +90,11 @@ Libraries: React 18, React Router 7, Recharts 3, lucide-react (icons), IBM Plex 
 |-----------------|---------------------------------------------------------------------------------------------------|
 | Dashboard       | KPIs, chart of stock vs minimum level, units per warehouse, order pipeline, low-stock list with a one-click "Create order" (quantity pre-filled with the suggested reorder), recent movements |
 | Products        | Search, category filter, "low stock only", sortable columns, add product, change minimum stock     |
-| Stock           | Stock per warehouse (search + warehouse filter), movement history (paged by the backend), Receive / Issue / Count (adjust) / Transfer dialogs that show the quantity available |
-| Purchase orders | Status filters with counts, create order with several products, order detail with progress steps, Approve / Reject / Send / Receive goods by role, Print or Save as PDF |
-| Suppliers, Warehouses | Lists with search, add new                                                                  |
-| Audit log       | Full history, newest first, paged by the backend                                                  |
+| Stock           | Stock per warehouse and movement history, both searched / sorted / paged by the backend (movements also filter by type and date range), Receive / Issue / Count (adjust) / Transfer dialogs that show the quantity available |
+| Purchase orders | Status chips with counts, supplier and date-range filters (all by the backend), create order with several products, order detail with progress steps, Approve / Reject / Send / Receive goods by role, Print or Save as PDF |
+| Suppliers       | Search, sort and paging by the backend, add new                                                   |
+| Warehouses      | List, add new                                                                                     |
+| Audit log       | Whole history, newest first; search by user or details, filter by action and date range, sort, page (all by the backend) |
 | Users           | Add accounts and choose a role (the role list comes from the Java `Role` enum via `/api/roles`)   |
 
 Every role sees only its own menu items and buttons; the backend still enforces the same rules, so hiding a button is
@@ -100,12 +102,15 @@ only for convenience. The layout works on phones (menu becomes a slide-in drawer
 
 **How the frontend uses the backend's pagination.** The login token is kept in the browser's `localStorage`; when the
 backend answers 401 (token expired or invalid) the UI returns to the login page and says why.
-- Lists that need the complete data for search, filters, counts, charts or dropdowns (products, suppliers, warehouses,
-  users, stock levels, purchase orders, the dashboard) are loaded with `api.getAll(url)`, which reads every page
-  (100 rows each) and returns one array. Sorting and paging then happen in the browser.
-- Lists that only grow (the audit log and stock movements) are loaded one page at a time with
-  `api.getPage(url, { page, size })` and shown by `DataTable` in *server mode* (`server={{ page, size, totalElements,
-  totalPages, onPageChange }}`). Column sorting is switched off there because it could only reorder the visible page.
+- **Server-searched lists** (audit log, stock levels, stock movements, purchase orders, suppliers) use the
+  `POST .../search` endpoints through the `useServerTable` hook: it keeps the filters, page and sort, waits a moment
+  after typing before asking the backend, and returns `rows` plus a `server` object for `DataTable`. In this *server
+  mode* the table shows one page, and a column is sortable when it has a `sortKey` (the backend field name, e.g.
+  `product.name`). `api.search(url, filters, { page, size, sortBy, direction })` is the call underneath.
+- **Small reference lists** (products, warehouses, users, and the dropdowns on other pages) are loaded with
+  `api.getAll(url)`, which reads every page (100 rows each) and returns one array. Products stays on this path because
+  its "low stock only" filter and quantity column are computed from the stock of all warehouses.
+- Any 2xx status is a success (200 OK, 201 Created); errors come back as `{"message": "..."}`.
 
 ## Backend structure (`backend/`)
 ```
@@ -114,7 +119,7 @@ src/main/java/com/scim/
   repo/       Spring Data repositories (database access only)
   dto/        Request objects sent by the UI (ProductRequest, StockRequest, OrderRequest, ...)
   service/    ALL business logic and validation (ProductService, StockService, PurchaseOrderService, ...)
-  web/        Thin REST controllers: check the user's role (@PreAuthorize) and call one service method
+  controller/ Thin REST controllers: check the user's role (@PreAuthorize), call one service method, return a ResponseEntity
   exception/  BadRequest / NotFound / Conflict / Unauthorized / Forbidden + GlobalExceptionHandler
   security/   JWT: JwtService (create/check tokens), JwtAuthenticationFilter (reads the Bearer header), SecurityErrorHandler (401/403 as JSON)
   config/     SecurityConfig (which URLs need a login), CorsConfig (which frontend addresses may call the API), OpenApiConfig (Swagger UI)
@@ -204,6 +209,12 @@ upper/lower case and match any part of the text; `keyword` searches several colu
 and include the whole day. Code: `dto/Search*Request`, `specification/*Specification` (+ shared `Specs`), and
 `search(...)` in each service.
 
+**HTTP status codes.** Every controller method returns a `ResponseEntity`. `POST` calls that create something
+(`/products`, `/suppliers`, `/warehouses`, `/users`, `/purchase-orders`) answer **201 Created** with the new object;
+all other successful calls (reads, searches, login, logout, approve / reject / send / receive, stock operations)
+answer **200 OK**. Errors: 400 invalid input or unknown sort field, 401 not logged in or token expired, 403 role not
+allowed, 404 not found, 409 conflict. Swagger shows the 201 on the create endpoints.
+
 **API documentation.** With the backend running: Swagger UI at http://localhost:8080/swagger-ui.html (log in with
 `POST /api/login`, press **Authorize** and paste the token to try the protected endpoints) and the OpenAPI JSON at
 http://localhost:8080/v3/api-docs. Turn both off in production with `springdoc.api-docs.enabled=false` and
@@ -215,3 +226,4 @@ http://localhost:8080/v3/api-docs. Turn both off in production with `springdoc.a
 `GET /api/stock` `GET /api/stock/low` `GET /api/stock/movements` `POST /api/stock/{in|out|adjust|transfer}`
 `GET|POST /api/purchase-orders` `POST /api/purchase-orders/{id}/{approve|reject|send|receive}`
 `GET|POST /api/users` `GET /api/audit`
+`POST /api/{products|suppliers|warehouses|stock|stock/movements|purchase-orders|users|audit}/search`

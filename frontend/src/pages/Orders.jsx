@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, Plus, Printer, Send, Trash2, X, PackageCheck } from 'lucide-react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useApi } from '../useApi.js'
-import { Badge, Button, DataTable, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '../components/ui.jsx'
+import { useServerTable } from '../useServerTable.js'
+import { Badge, Button, DataTable, DateField, ErrorState, Field, Modal, PageHeader, Spinner, useToast } from '../components/ui.jsx'
 import { STATUS_TONE, fmtDate, poNumber } from '../utils.js'
 
 const STEPS = [['PENDING', 'Created'], ['APPROVED', 'Approved'], ['SENT', 'Sent to supplier'], ['RECEIVED', 'Received']]
+const STATUSES = ['PENDING', 'APPROVED', 'SENT', 'RECEIVED', 'REJECTED']
 const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase()
 
 function OrderForm({ products, suppliers, prefill, onClose, onDone }) {
@@ -76,9 +78,10 @@ function OrderDetail({ order, warehouses, onClose, onChanged }) {
   async function run(kind, body, message) {
     setBusy(true)
     try {
-      await api.post(`/api/purchase-orders/${order.id}/${kind}`, body)
+      // The backend answers with the updated order (status 200), so the dialog can show it straight away
+      const updated = await api.post(`/api/purchase-orders/${order.id}/${kind}`, body)
       toast.success(message)
-      await onChanged()
+      await onChanged(updated)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -149,15 +152,40 @@ function OrderDetail({ order, warehouses, onClose, onChanged }) {
 export default function Orders() {
   const { can } = useAuth()
   const [params, setParams] = useSearchParams()
+
+  // Products, suppliers and warehouses are small reference lists: needed for the dialogs and the supplier filter
   const { data, loading, error, reload } = useApi(async () => {
-    const [orders, products, suppliers, warehouses] = await Promise.all([
-      api.getAll('/api/purchase-orders'), api.getAll('/api/products'), api.getAll('/api/suppliers'), api.getAll('/api/warehouses'),
+    const [products, suppliers, warehouses] = await Promise.all([
+      api.getAll('/api/products'), api.getAll('/api/suppliers'), api.getAll('/api/warehouses'),
     ])
-    return { orders, products, suppliers, warehouses }
+    return { products, suppliers, warehouses }
   }, [])
-  const [filter, setFilter] = useState('ALL')
+
+  // The orders themselves are filtered, sorted and paged by the backend (POST /api/purchase-orders/search)
+  const t = useServerTable({
+    url: '/api/purchase-orders/search',
+    size: 10,
+    initialFilters: { status: '', supplierId: '', createdFrom: '', createdTo: '' },
+    initialSort: { key: 'id', dir: 'desc' },
+  })
+
+  // Number of orders per status for the chips: they follow the other filters (supplier, dates), but not the status itself
+  const otherFilters = { ...t.applied }
+  delete otherFilters.status
+  const counts = useApi(async () => {
+    const pages = await Promise.all(
+      STATUSES.map((s) => api.search('/api/purchase-orders/search', { ...otherFilters, status: s }, { size: 1 })),
+    )
+    const c = { ALL: 0 }
+    STATUSES.forEach((s, i) => {
+      c[s] = pages[i].totalElements
+      c.ALL += pages[i].totalElements
+    })
+    return c
+  }, [JSON.stringify(otherFilters)])
+
   const [creating, setCreating] = useState(null)
-  const [detailId, setDetailId] = useState(null)
+  const [detail, setDetail] = useState(null)
 
   // "Create order" button on the dashboard opens this page with ?product=..&qty=..
   useEffect(() => {
@@ -167,27 +195,26 @@ export default function Orders() {
     }
   }, [data, params, setParams])
 
-  const counts = useMemo(() => {
-    const c = { ALL: 0 }
-    ;(data?.orders || []).forEach((o) => { c.ALL++; c[o.status] = (c[o.status] || 0) + 1 })
-    return c
-  }, [data])
-  const rows = useMemo(() => (data?.orders || []).filter((o) => filter === 'ALL' || o.status === filter), [data, filter])
-
   if (loading) return <Spinner />
   if (error && !data) return <ErrorState message={error} onRetry={reload} />
 
-  const detail = detailId ? data.orders.find((o) => o.id === detailId) : null
+  const refresh = () => {
+    t.reload()
+    counts.reload()
+  }
+  const countOf = counts.data || {}
+  const activeStatus = t.filters.status || 'ALL'
+
   const columns = [
-    { key: 'id', header: 'Order', sortable: true, render: (o) => <span className="mono"><b>{poNumber(o.id)}</b></span> },
-    { key: 'supplier', header: 'Supplier', sortValue: (o) => o.supplier.name, render: (o) => o.supplier.name },
+    { key: 'id', header: 'Order', sortKey: 'id', render: (o) => <span className="mono"><b>{poNumber(o.id)}</b></span> },
+    { key: 'supplier', header: 'Supplier', sortKey: 'supplier.name', render: (o) => o.supplier.name },
     { key: 'items', header: 'Items', render: (o) => `${o.items.length} product${o.items.length === 1 ? '' : 's'}, ${o.items.reduce((a, i) => a + i.quantity, 0)} units` },
-    { key: 'status', header: 'Status', render: (o) => <Badge tone={STATUS_TONE[o.status]}>{cap(o.status)}</Badge> },
-    { key: 'createdBy', header: 'Created by' },
-    { key: 'createdAt', header: 'Date', sortValue: (o) => o.createdAt, render: (o) => <span className="num">{fmtDate(o.createdAt)}</span> },
-    { key: 'act', header: '', align: 'right', render: (o) => <Button size="sm" variant="secondary" onClick={() => setDetailId(o.id)}>Open</Button> },
+    { key: 'status', header: 'Status', sortKey: 'status', render: (o) => <Badge tone={STATUS_TONE[o.status]}>{cap(o.status)}</Badge> },
+    { key: 'createdBy', header: 'Created by', sortKey: 'createdBy' },
+    { key: 'createdAt', header: 'Date', sortKey: 'createdAt', render: (o) => <span className="num">{fmtDate(o.createdAt)}</span> },
+    { key: 'act', header: '', align: 'right', render: (o) => <Button size="sm" variant="secondary" onClick={() => setDetail(o)}>Open</Button> },
   ]
-  const filters = [['ALL', 'All'], ['PENDING', 'Pending'], ['APPROVED', 'Approved'], ['SENT', 'Sent'], ['RECEIVED', 'Received'], ['REJECTED', 'Rejected']]
+  const chips = [['ALL', 'All'], ['PENDING', 'Pending'], ['APPROVED', 'Approved'], ['SENT', 'Sent'], ['RECEIVED', 'Received'], ['REJECTED', 'Rejected']]
 
   return (
     <>
@@ -195,17 +222,41 @@ export default function Orders() {
         {can('poCreate') && <Button icon={Plus} onClick={() => setCreating({})}>New purchase order</Button>}
       </PageHeader>
       <div className="chips" role="group" aria-label="Filter by status">
-        {filters.map(([key, label]) => (
-          <button key={key} className={'chip' + (filter === key ? ' on' : '')} onClick={() => setFilter(key)}>
-            {label}<em>{counts[key] || 0}</em>
+        {chips.map(([key, label]) => (
+          <button key={key} className={'chip' + (activeStatus === key ? ' on' : '')} onClick={() => t.setFilter('status', key === 'ALL' ? '' : key, true)}>
+            {label}<em>{countOf[key] || 0}</em>
           </button>
         ))}
       </div>
-      <DataTable columns={columns} rows={rows} pageSize={10} empty="No purchase orders in this view." initialSort={{ key: 'id', dir: 'desc' }} />
-      {creating && (
-        <OrderForm products={data.products} suppliers={data.suppliers} prefill={creating} onClose={() => setCreating(null)} onDone={() => { setCreating(null); reload() }} />
+      <div className="toolbar">
+        <select value={t.filters.supplierId} onChange={(e) => t.setFilter('supplierId', e.target.value, true)} aria-label="Supplier">
+          <option value="">All suppliers</option>
+          {data.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <DateField label="From" value={t.filters.createdFrom} max={t.filters.createdTo} onChange={(v) => t.setFilter('createdFrom', v, true)} />
+        <DateField label="To" value={t.filters.createdTo} min={t.filters.createdFrom} onChange={(v) => t.setFilter('createdTo', v, true)} />
+        {t.hasFilters && <Button variant="secondary" size="sm" onClick={t.clearFilters}>Clear filters</Button>}
+      </div>
+      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
+      {t.loading ? (
+        <Spinner />
+      ) : (
+        <DataTable columns={columns} rows={t.rows} empty="No purchase orders in this view." server={t.server} />
       )}
-      {detail && <OrderDetail order={detail} warehouses={data.warehouses} onClose={() => setDetailId(null)} onChanged={reload} />}
+      {creating && (
+        <OrderForm products={data.products} suppliers={data.suppliers} prefill={creating} onClose={() => setCreating(null)} onDone={() => { setCreating(null); refresh() }} />
+      )}
+      {detail && (
+        <OrderDetail
+          order={detail}
+          warehouses={data.warehouses}
+          onClose={() => setDetail(null)}
+          onChanged={(updated) => {
+            setDetail(updated)
+            refresh()
+          }}
+        />
+      )}
     </>
   )
 }

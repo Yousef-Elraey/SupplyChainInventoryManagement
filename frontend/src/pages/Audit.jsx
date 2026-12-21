@@ -1,40 +1,43 @@
-import { useState } from 'react'
-import { api } from '../api.js'
-import { useApi } from '../useApi.js'
-import { DataTable, ErrorState, PageHeader, Spinner } from '../components/ui.jsx'
-import { fmtDate } from '../utils.js'
+import { DateField, DataTable, ErrorState, PageHeader, SearchInput, Spinner, Button } from '../components/ui.jsx'
+import { useServerTable } from '../useServerTable.js'
+import { AUDIT_ACTIONS, fmtDate } from '../utils.js'
 
-const PER_PAGE = 20
+const ACTION_LABEL = Object.fromEntries(AUDIT_ACTIONS)
 
 export default function Audit() {
-  // The audit log only grows, so it is loaded one page at a time from the backend (newest first)
-  const [page, setPage] = useState(0)
-  const { data, loading, error, reload } = useApi(() => api.getPage('/api/audit', { page, size: PER_PAGE }), [page])
+  // The audit log only grows, so the backend searches, sorts and pages it (POST /api/audit/search)
+  const t = useServerTable({
+    url: '/api/audit/search',
+    size: 15,
+    initialFilters: { keyword: '', action: '', createdFrom: '', createdTo: '' },
+    initialSort: { key: 'createdAt', dir: 'desc' },
+  })
 
-  if (loading) return <Spinner />
-  if (error && !data) return <ErrorState message={error} onRetry={reload} />
+  if (t.loading) return <Spinner />
+  if (t.error && !t.data) return <ErrorState message={t.error} onRetry={t.reload} />
+
   const columns = [
-    { key: 'createdAt', header: 'Date', render: (a) => <span className="num">{fmtDate(a.createdAt)}</span> },
-    { key: 'username', header: 'User' },
-    { key: 'action', header: 'Action', render: (a) => <span className="mono">{a.action}</span> },
+    { key: 'createdAt', header: 'Date', sortKey: 'createdAt', render: (a) => <span className="num">{fmtDate(a.createdAt)}</span> },
+    { key: 'username', header: 'User', sortKey: 'username' },
+    { key: 'action', header: 'Action', sortKey: 'action', render: (a) => <span title={a.action}>{ACTION_LABEL[a.action] || a.action}</span> },
     { key: 'details', header: 'Details' },
   ]
+
   return (
     <>
-      <PageHeader title="Audit log" subtitle="Every action: who did what, and when. Newest first." />
-      {error && <ErrorState message={error} onRetry={reload} />}
-      <DataTable
-        columns={columns}
-        rows={data.content}
-        empty="No actions recorded yet."
-        server={{
-          page: data.page,
-          size: data.size,
-          totalElements: data.totalElements,
-          totalPages: data.totalPages,
-          onPageChange: setPage,
-        }}
-      />
+      <PageHeader title="Audit log" subtitle="Every action: who did what, and when. Search it, filter it, or page through the whole history." />
+      <div className="toolbar">
+        <SearchInput value={t.filters.keyword} onChange={(v) => t.setFilter('keyword', v)} placeholder="Search by user or details" />
+        <select value={t.filters.action} onChange={(e) => t.setFilter('action', e.target.value, true)} aria-label="Action">
+          <option value="">All actions</option>
+          {AUDIT_ACTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+        <DateField label="From" value={t.filters.createdFrom} max={t.filters.createdTo} onChange={(v) => t.setFilter('createdFrom', v, true)} />
+        <DateField label="To" value={t.filters.createdTo} min={t.filters.createdFrom} onChange={(v) => t.setFilter('createdTo', v, true)} />
+        {t.hasFilters && <Button variant="secondary" size="sm" onClick={t.clearFilters}>Clear filters</Button>}
+      </div>
+      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
+      <DataTable columns={columns} rows={t.rows} empty="No actions match these filters." server={t.server} />
     </>
   )
 }

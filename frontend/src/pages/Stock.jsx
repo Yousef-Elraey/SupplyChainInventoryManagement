@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeftRight, ClipboardCheck, PackageMinus, PackagePlus } from 'lucide-react'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useApi } from '../useApi.js'
-import { Badge, Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
+import { useServerTable } from '../useServerTable.js'
+import { Badge, Button, DataTable, DateField, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 import { MOVE_LABEL, MOVE_TONE, fmtDate } from '../utils.js'
-
-const MOVES_PER_PAGE = 12
 
 const MODES = {
   receive: { title: 'Receive stock', endpoint: 'in', qty: 'Quantity received', done: 'Stock received' },
@@ -15,7 +14,7 @@ const MODES = {
   transfer: { title: 'Transfer between warehouses', endpoint: 'transfer', qty: 'Quantity to transfer', done: 'Stock transferred' },
 }
 
-function StockOpModal({ mode, products, warehouses, levels, onClose, onDone }) {
+function StockOpModal({ mode, products, warehouses, onClose, onDone }) {
   const toast = useToast()
   const m = MODES[mode]
   const [f, setF] = useState({
@@ -27,7 +26,25 @@ function StockOpModal({ mode, products, warehouses, levels, onClose, onDone }) {
   })
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
-  const available = levels.find((l) => l.product.id === Number(f.productId) && l.warehouse.id === Number(f.warehouseId))?.quantity ?? 0
+
+  // "Available now": ask the backend for just this product in this warehouse (no row = nothing in stock)
+  const [available, setAvailable] = useState(null)
+  useEffect(() => {
+    if (!f.productId || !f.warehouseId) return undefined
+    let cancelled = false
+    setAvailable(null)
+    api
+      .search('/api/stock/search', { productId: f.productId, warehouseId: f.warehouseId }, { size: 1 })
+      .then((page) => {
+        if (!cancelled) setAvailable(page.content[0]?.quantity ?? 0)
+      })
+      .catch(() => {
+        if (!cancelled) setAvailable(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [f.productId, f.warehouseId])
 
   async function submit(e) {
     e.preventDefault()
@@ -74,7 +91,7 @@ function StockOpModal({ mode, products, warehouses, levels, onClose, onDone }) {
             </Field>
           )}
         </div>
-        <p className="muted" style={{ marginTop: -4 }}>Available now in this warehouse: <b className="num">{available}</b></p>
+        <p className="muted" style={{ marginTop: -4 }}>Available now in this warehouse: <b className="num">{available === null ? '...' : available}</b></p>
         <Field label={m.qty}>
           <input type="number" min={mode === 'adjust' ? 0 : 1} value={f.quantity} onChange={set('quantity')} required />
         </Field>
@@ -88,47 +105,54 @@ function StockOpModal({ mode, products, warehouses, levels, onClose, onDone }) {
 
 export default function Stock() {
   const { can } = useAuth()
+  // Products and warehouses are small reference lists: needed for the filters and the dialogs
   const { data, loading, error, reload } = useApi(async () => {
-    const [levels, products, warehouses] = await Promise.all([
-      api.getAll('/api/stock'), api.getAll('/api/products'), api.getAll('/api/warehouses'),
-    ])
-    return { levels, products, warehouses }
+    const [products, warehouses] = await Promise.all([api.getAll('/api/products'), api.getAll('/api/warehouses')])
+    return { products, warehouses }
   }, [])
-  const [tab, setTab] = useState('levels')
-  const [q, setQ] = useState('')
-  const [wh, setWh] = useState('')
-  const [mode, setMode] = useState(null)
-  // Movements keep growing, so they are loaded one page at a time from the backend
-  const [movePage, setMovePage] = useState(0)
-  const moves = useApi(() => api.getPage('/api/stock/movements', { page: movePage, size: MOVES_PER_PAGE }), [movePage])
 
-  const levelRows = useMemo(() => {
-    if (!data) return []
-    const term = q.trim().toLowerCase()
-    return data.levels
-      .filter((l) => !wh || String(l.warehouse.id) === wh)
-      .filter((l) => !term || l.product.name.toLowerCase().includes(term) || l.product.code.toLowerCase().includes(term))
-  }, [data, q, wh])
+  // Stock levels and movements are searched, sorted and paged by the backend
+  const levels = useServerTable({
+    url: '/api/stock/search',
+    size: 12,
+    initialFilters: { keyword: '', warehouseId: '' },
+    initialSort: { key: 'product.name', dir: 'asc' },
+  })
+  const moves = useServerTable({
+    url: '/api/stock/movements/search',
+    size: 12,
+    initialFilters: { keyword: '', type: '', warehouseId: '', createdFrom: '', createdTo: '' },
+    initialSort: { key: 'createdAt', dir: 'desc' },
+  })
+  const [tab, setTab] = useState('levels')
+  const [mode, setMode] = useState(null)
 
   if (loading) return <Spinner />
   if (error && !data) return <ErrorState message={error} onRetry={reload} />
 
   const levelColumns = [
-    { key: 'code', header: 'Code', sortValue: (l) => l.product.code, render: (l) => <span className="mono">{l.product.code}</span> },
-    { key: 'product', header: 'Product', sortValue: (l) => l.product.name, render: (l) => l.product.name },
-    { key: 'warehouse', header: 'Warehouse', sortValue: (l) => l.warehouse.name, render: (l) => l.warehouse.name },
-    { key: 'quantity', header: 'Quantity', align: 'right', sortValue: (l) => l.quantity, render: (l) => <b className="num">{l.quantity}</b> },
+    { key: 'code', header: 'Code', sortKey: 'product.code', render: (l) => <span className="mono">{l.product.code}</span> },
+    { key: 'product', header: 'Product', sortKey: 'product.name', render: (l) => l.product.name },
+    { key: 'warehouse', header: 'Warehouse', sortKey: 'warehouse.name', render: (l) => l.warehouse.name },
+    { key: 'quantity', header: 'Quantity', align: 'right', sortKey: 'quantity', render: (l) => <b className="num">{l.quantity}</b> },
     { key: 'unit', header: 'Unit', render: (l) => <span className="muted">{l.product.unit}</span> },
   ]
   const moveColumns = [
-    { key: 'createdAt', header: 'Date', sortValue: (m) => m.createdAt, render: (m) => <span className="num">{fmtDate(m.createdAt)}</span> },
-    { key: 'type', header: 'Type', render: (m) => <Badge tone={MOVE_TONE[m.type]}>{MOVE_LABEL[m.type] || m.type}</Badge> },
-    { key: 'product', header: 'Product', render: (m) => m.product.name },
-    { key: 'warehouse', header: 'Warehouse', render: (m) => m.warehouse.name },
-    { key: 'quantity', header: 'Change', align: 'right', render: (m) => <b className="num" style={{ color: m.quantity < 0 ? 'var(--red)' : 'var(--green)' }}>{m.quantity > 0 ? '+' : ''}{m.quantity}</b> },
-    { key: 'reason', header: 'Reason' },
-    { key: 'performedBy', header: 'By' },
+    { key: 'createdAt', header: 'Date', sortKey: 'createdAt', render: (m) => <span className="num">{fmtDate(m.createdAt)}</span> },
+    { key: 'type', header: 'Type', sortKey: 'type', render: (m) => <Badge tone={MOVE_TONE[m.type]}>{MOVE_LABEL[m.type] || m.type}</Badge> },
+    { key: 'product', header: 'Product', sortKey: 'product.name', render: (m) => m.product.name },
+    { key: 'warehouse', header: 'Warehouse', sortKey: 'warehouse.name', render: (m) => m.warehouse.name },
+    { key: 'quantity', header: 'Change', align: 'right', sortKey: 'quantity', render: (m) => <b className="num" style={{ color: m.quantity < 0 ? 'var(--red)' : 'var(--green)' }}>{m.quantity > 0 ? '+' : ''}{m.quantity}</b> },
+    { key: 'reason', header: 'Reason', sortKey: 'reason' },
+    { key: 'performedBy', header: 'By', sortKey: 'performedBy' },
   ]
+
+  const warehouseSelect = (table) => (
+    <select value={table.filters.warehouseId} onChange={(e) => table.setFilter('warehouseId', e.target.value, true)} aria-label="Warehouse">
+      <option value="">All warehouses</option>
+      {data.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+    </select>
+  )
 
   return (
     <>
@@ -146,51 +170,56 @@ export default function Stock() {
         <button role="tab" aria-selected={tab === 'levels'} className={tab === 'levels' ? 'on' : ''} onClick={() => setTab('levels')}>By warehouse</button>
         <button role="tab" aria-selected={tab === 'moves'} className={tab === 'moves' ? 'on' : ''} onClick={() => setTab('moves')}>Movements</button>
       </div>
-      {tab === 'levels' ? (
+
+      {tab === 'levels' && (
         <>
           <div className="toolbar">
-            <SearchInput value={q} onChange={setQ} placeholder="Search by name or code" />
-            <select value={wh} onChange={(e) => setWh(e.target.value)} aria-label="Warehouse">
-              <option value="">All warehouses</option>
-              {data.warehouses.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+            <SearchInput value={levels.filters.keyword} onChange={(v) => levels.setFilter('keyword', v)} placeholder="Search by name or code" />
+            {warehouseSelect(levels)}
+            {levels.hasFilters && <Button variant="secondary" size="sm" onClick={levels.clearFilters}>Clear filters</Button>}
           </div>
-          <DataTable columns={levelColumns} rows={levelRows} pageSize={12} empty="No stock recorded yet." initialSort={{ key: 'product', dir: 'asc' }} />
+          {levels.error && <ErrorState message={levels.error} onRetry={levels.reload} />}
+          {levels.loading ? (
+            <Spinner />
+          ) : (
+            <DataTable columns={levelColumns} rows={levels.rows} empty="No stock found." server={levels.server} />
+          )}
         </>
-      ) : moves.data ? (
-        <>
-          {moves.error && <ErrorState message={moves.error} onRetry={moves.reload} />}
-          <DataTable
-            columns={moveColumns}
-            rows={moves.data.content}
-            empty="No stock movements yet."
-            server={{
-              page: moves.data.page,
-              size: moves.data.size,
-              totalElements: moves.data.totalElements,
-              totalPages: moves.data.totalPages,
-              onPageChange: setMovePage,
-            }}
-          />
-        </>
-      ) : moves.error ? (
-        <ErrorState message={moves.error} onRetry={moves.reload} />
-      ) : (
-        <Spinner />
       )}
+
+      {tab === 'moves' && (
+        <>
+          <div className="toolbar">
+            <SearchInput value={moves.filters.keyword} onChange={(v) => moves.setFilter('keyword', v)} placeholder="Search by product or reason" />
+            <select value={moves.filters.type} onChange={(e) => moves.setFilter('type', e.target.value, true)} aria-label="Movement type">
+              <option value="">All types</option>
+              {Object.entries(MOVE_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            {warehouseSelect(moves)}
+            <DateField label="From" value={moves.filters.createdFrom} max={moves.filters.createdTo} onChange={(v) => moves.setFilter('createdFrom', v, true)} />
+            <DateField label="To" value={moves.filters.createdTo} min={moves.filters.createdFrom} onChange={(v) => moves.setFilter('createdTo', v, true)} />
+            {moves.hasFilters && <Button variant="secondary" size="sm" onClick={moves.clearFilters}>Clear filters</Button>}
+          </div>
+          {moves.error && <ErrorState message={moves.error} onRetry={moves.reload} />}
+          {moves.loading ? (
+            <Spinner />
+          ) : (
+            <DataTable columns={moveColumns} rows={moves.rows} empty="No stock movements match these filters." server={moves.server} />
+          )}
+        </>
+      )}
+
       {mode && (
         <StockOpModal
           mode={mode}
           products={data.products}
           warehouses={data.warehouses}
-          levels={data.levels}
           onClose={() => setMode(null)}
           onDone={() => {
             setMode(null)
-            reload()
-            // a new movement shows up on the first page
-            if (movePage === 0) moves.reload()
-            else setMovePage(0)
+            levels.reload()
+            moves.setPage(0) // a new movement shows up on the first page
+            moves.reload()
           }}
         />
       )}
