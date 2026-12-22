@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useFormat } from '../i18n/useFormat.js'
 
 /* ---------- Toasts ---------- */
 const ToastContext = createContext(null)
@@ -29,10 +31,11 @@ export function ToastProvider({ children }) {
 }
 
 /* ---------- Basic pieces ---------- */
-export function Button({ variant = '', size = '', icon: Icon, children, ...rest }) {
+/** `flip`: the icon points in a direction (an arrow, a chevron), so it is mirrored when the page is right-to-left. */
+export function Button({ variant = '', size = '', icon: Icon, flip = false, children, ...rest }) {
   return (
     <button className={`btn ${variant} ${size}`.trim()} {...rest}>
-      {Icon && <Icon size={16} aria-hidden="true" />}
+      {Icon && <Icon size={16} aria-hidden="true" className={flip ? 'rtl-flip' : undefined} />}
       {children}
     </button>
   )
@@ -52,20 +55,25 @@ export function PageHeader({ title, subtitle, children }) {
   )
 }
 
-export const Spinner = () => <div className="spinner" role="progressbar" aria-label="Loading" />
+export function Spinner() {
+  const { t } = useTranslation()
+  return <div className="spinner" role="progressbar" aria-label={t('common.loading')} />
+}
 
 export function ErrorState({ message, onRetry }) {
+  const { t } = useTranslation()
   return (
     <div className="alert err">
-      {message} {onRetry && <button className="link-btn" onClick={onRetry}>Try again</button>}
+      {message} {onRetry && <button className="link-btn" onClick={onRetry}>{t('common.tryAgain')}</button>}
     </div>
   )
 }
 
-export function Empty({ title = 'Nothing here yet', children }) {
+export function Empty({ title, children }) {
+  const { t } = useTranslation()
   return (
     <div className="empty">
-      <b>{title}</b>
+      <b>{title ?? t('common.nothingHere')}</b>
       {children}
     </div>
   )
@@ -81,11 +89,13 @@ export function Field({ label, hint, children }) {
   )
 }
 
-export function SearchInput({ value, onChange, placeholder = 'Search' }) {
+export function SearchInput({ value, onChange, placeholder }) {
+  const { t } = useTranslation()
+  const text = placeholder ?? t('common.search')
   return (
     <div className="search grow">
       <Search size={16} aria-hidden="true" />
-      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} />
+      <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={text} aria-label={text} />
     </div>
   )
 }
@@ -102,6 +112,7 @@ export function DateField({ label, value, onChange, min, max }) {
 
 /* ---------- Modal ---------- */
 export function Modal({ title, onClose, children, footer, wide }) {
+  const { t } = useTranslation()
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
@@ -112,7 +123,7 @@ export function Modal({ title, onClose, children, footer, wide }) {
       <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
         <header>
           <h2>{title}</h2>
-          <button className="icon-btn no-print" onClick={onClose} aria-label="Close">
+          <button className="icon-btn no-print" onClick={onClose} aria-label={t('common.close')}>
             <X size={18} />
           </button>
         </header>
@@ -131,7 +142,9 @@ export function Modal({ title, onClose, children, footer, wide }) {
  * current page only. The backend then does the paging and sorting. A column is sortable in this mode when it has a
  * `sortKey` (the backend field name, e.g. 'product.name'); clicking it calls onSortChange(sortKey).
  */
-export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty = 'Nothing to show', initialSort = null, server = null }) {
+export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty, initialSort = null, server = null }) {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const isServer = !!server
   const [page, setPage] = useState(0)
   const [sort, setSort] = useState(initialSort)
@@ -170,7 +183,7 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
   if (rows.length === 0) {
     return (
       <div className="table-wrap">
-        <Empty title={empty} />
+        <Empty title={empty ?? t('table.nothingToShow')} />
       </div>
     )
   }
@@ -216,14 +229,14 @@ export function DataTable({ columns, rows, rowKey = 'id', pageSize = 10, empty =
       {pages > 1 && (
         <div className="pager">
           <span>
-            {current * size + 1}-{Math.min((current + 1) * size, total)} of {total}
+            {t('table.range', { from: fmt.number(current * size + 1), to: fmt.number(Math.min((current + 1) * size, total)), total: fmt.number(total) })}
           </span>
           <div className="actions">
-            <button className="icon-btn" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label="Previous page">
-              <ChevronLeft size={18} />
+            <button className="icon-btn" onClick={() => goTo(current - 1)} disabled={current === 0} aria-label={t('table.previousPage')}>
+              <ChevronLeft size={18} className="rtl-flip" />
             </button>
-            <button className="icon-btn" onClick={() => goTo(current + 1)} disabled={current >= pages - 1} aria-label="Next page">
-              <ChevronRight size={18} />
+            <button className="icon-btn" onClick={() => goTo(current + 1)} disabled={current >= pages - 1} aria-label={t('table.nextPage')}>
+              <ChevronRight size={18} className="rtl-flip" />
             </button>
           </div>
         </div>

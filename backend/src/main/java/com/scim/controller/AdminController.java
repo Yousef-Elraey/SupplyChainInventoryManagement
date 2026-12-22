@@ -20,7 +20,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -69,6 +71,18 @@ public class AdminController {
     @ApiResponse(responseCode = "201", description = "User created")
     public ResponseEntity<AppUser> addUser(@RequestBody UserRequest request, Authentication authentication) {
         return ResponseEntity.status(HttpStatus.CREATED).body(userService.create(request, authentication.getName()));
+    }
+
+    @DeleteMapping("/users/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Delete a user",
+            description = "Allowed roles: ADMIN. You cannot delete your own account (400). Unknown id: 404. "
+                    + "Audit log, orders and stock movements keep the username as text, so history stays intact. "
+                    + "The deleted user's token stops working at once.")
+    @ApiResponse(responseCode = "204", description = "User deleted")
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id, Authentication authentication) {
+        userService.delete(id, authentication.getName());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/audit")

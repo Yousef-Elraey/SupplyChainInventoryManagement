@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
+import { errorMessage } from './i18n/errors.js'
 
 const TYPING_DELAY_MS = 300
 
@@ -52,7 +53,7 @@ export function useServerTable({ url, size = 10, initialFilters = {}, initialSor
         if (!cancelled) setResult({ data, loading: false, error: '' })
       })
       .catch((e) => {
-        if (!cancelled) setResult((r) => ({ ...r, loading: false, error: e.message }))
+        if (!cancelled) setResult((r) => ({ ...r, loading: false, error: errorMessage(e) }))
       })
     return () => {
       cancelled = true // an older answer must not replace a newer one

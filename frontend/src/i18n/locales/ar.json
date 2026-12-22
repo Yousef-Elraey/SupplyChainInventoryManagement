@@ -1,0 +1,473 @@
+{
+  "app": {
+    "name": "منصة المخزون",
+    "tagline": "سلسلة الإمداد والتحكم في المخزون"
+  },
+  "language": {
+    "label": "اللغة",
+    "en": "English",
+    "ar": "العربية"
+  },
+  "nav": {
+    "main": "الرئيسية",
+    "dashboard": "لوحة التحكم",
+    "products": "المنتجات",
+    "stock": "المخزون",
+    "orders": "أوامر الشراء",
+    "suppliers": "الموردون",
+    "warehouses": "المستودعات",
+    "audit": "سجل التدقيق",
+    "users": "المستخدمون",
+    "openMenu": "فتح القائمة"
+  },
+  "common": {
+    "refresh": "تحديث",
+    "tryAgain": "حاول مرة أخرى",
+    "close": "إغلاق",
+    "loading": "جارٍ التحميل",
+    "logout": "تسجيل الخروج",
+    "search": "بحث",
+    "nothingHere": "لا يوجد شيء هنا بعد",
+    "cancel": "إلغاء",
+    "confirm": "تأكيد",
+    "save": "حفظ",
+    "optional": "اختياري",
+    "clearFilters": "مسح عوامل التصفية",
+    "from": "من",
+    "to": "إلى",
+    "found": "عدد النتائج: {{formatted}}",
+    "listSeparator": "، "
+  },
+  "table": {
+    "nothingToShow": "لا يوجد ما يمكن عرضه",
+    "range": "{{from}}–{{to}} من {{total}}",
+    "previousPage": "الصفحة السابقة",
+    "nextPage": "الصفحة التالية"
+  },
+  "units": {
+    "count_zero": "لا وحدات",
+    "count_one": "وحدة واحدة",
+    "count_two": "وحدتان",
+    "count_few": "{{formatted}} وحدات",
+    "count_many": "{{formatted}} وحدة",
+    "count_other": "{{formatted}} وحدة"
+  },
+  "status": {
+    "PENDING": "قيد الانتظار",
+    "APPROVED": "تمت الموافقة",
+    "SENT": "تم الإرسال",
+    "RECEIVED": "تم الاستلام",
+    "REJECTED": "مرفوض"
+  },
+  "movementType": {
+    "IN": "استلام",
+    "OUT": "صرف",
+    "ADJUST": "تسوية",
+    "TRANSFER_IN": "تحويل وارد",
+    "TRANSFER_OUT": "تحويل صادر"
+  },
+  "roles": {
+    "OWNER": "مالك النشاط",
+    "WAREHOUSE_MANAGER": "مدير المستودع",
+    "WAREHOUSE_EMPLOYEE": "موظف المستودع",
+    "PROCUREMENT_MANAGER": "مدير المشتريات",
+    "PROCUREMENT_EMPLOYEE": "موظف المشتريات",
+    "ADMIN": "مسؤول النظام"
+  },
+  "auditActions": {
+    "LOGIN": "تسجيل دخول",
+    "LOGOUT": "تسجيل خروج",
+    "USER_ADDED": "إضافة مستخدم",
+    "USER_DELETED": "حذف مستخدم",
+    "PRODUCT_ADDED": "إضافة منتج",
+    "MIN_STOCK_SET": "تحديد الحد الأدنى للمخزون",
+    "SUPPLIER_ADDED": "إضافة مورد",
+    "WAREHOUSE_ADDED": "إضافة مستودع",
+    "STOCK_IN": "استلام مخزون",
+    "STOCK_OUT": "صرف مخزون",
+    "STOCK_ADJUST": "تسوية مخزون",
+    "STOCK_TRANSFER_OUT": "تحويل مخزون صادر",
+    "STOCK_TRANSFER_IN": "تحويل مخزون وارد",
+    "PO_CREATED": "إنشاء أمر شراء",
+    "PO_APPROVED": "الموافقة على أمر شراء",
+    "PO_REJECTED": "رفض أمر شراء",
+    "PO_SENT": "إرسال أمر شراء",
+    "PO_RECEIVED": "استلام أمر شراء"
+  },
+  "errors": {
+    "network": "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.",
+    "requestFailed": "فشل الطلب (الخطأ {{status}}).",
+    "unknown": "حدث خطأ ما."
+  },
+  "apiErrors": {
+    "wrongLogin": "اسم المستخدم أو كلمة المرور غير صحيحة",
+    "pleaseLogin": "يرجى تسجيل الدخول",
+    "forbidden": "دورك الوظيفي غير مصرّح له بتنفيذ هذا الإجراء",
+    "sessionExpired": "انتهت جلستك، يرجى تسجيل الدخول مرة أخرى",
+    "invalidToken": "رمز تسجيل الدخول غير صالح، يرجى تسجيل الدخول مرة أخرى",
+    "accountGone": "هذا الحساب لم يعد موجودًا",
+    "userNotFound": "المستخدم غير موجود",
+    "cannotDeleteSelf": "لا يمكنك حذف حسابك الخاص",
+    "userPasswordRequired": "أدخل اسم مستخدم وكلمة مرور لا تقل عن 4 أحرف",
+    "roleRequired": "اختر دورًا صالحًا",
+    "usernameTaken": "اسم المستخدم مستخدم بالفعل",
+    "productCodeNameRequired": "رمز المنتج واسمه مطلوبان",
+    "productCodeExists": "يوجد منتج بهذا الرمز بالفعل",
+    "minStockInvalid": "أدخل حدًا أدنى للمخزون يساوي 0 أو أكثر",
+    "minStockNegative": "لا يمكن أن يكون الحد الأدنى للمخزون سالبًا",
+    "productNotFound": "المنتج غير موجود",
+    "supplierNameRequired": "اسم المورد مطلوب",
+    "supplierNotFound": "المورد غير موجود",
+    "warehouseNameRequired": "اسم المستودع مطلوب",
+    "warehouseNotFound": "المستودع غير موجود",
+    "chooseProduct": "اختر منتجًا",
+    "chooseWarehouse": "اختر مستودعًا",
+    "chooseProductAndWarehouse": "اختر منتجًا ومستودعًا",
+    "chooseBothWarehouses": "اختر المستودعين",
+    "differentWarehouses": "اختر مستودعين مختلفين",
+    "quantityPositive": "يجب أن تكون الكمية أكبر من 0",
+    "countedNegative": "لا يمكن أن تكون الكمية المجرودة سالبة",
+    "reasonRequired": "اكتب سبب التسوية",
+    "orderNotFound": "أمر الشراء غير موجود",
+    "chooseSupplier": "اختر موردًا",
+    "orderNeedsItems": "أضف منتجًا واحدًا على الأقل إلى الأمر",
+    "itemNeedsProductQty": "يحتاج كل بند إلى منتج وكمية أكبر من 0",
+    "chooseReceivingWarehouse": "اختر المستودع الذي استلم البضاعة",
+    "notEnoughStock": "لا يوجد مخزون كافٍ من {{product}} في {{warehouse}} (المتاح: {{available}})",
+    "orderStatusNotAllowed": "لا يُسمح بهذا الإجراء بينما حالة الأمر: {{status}}",
+    "cannotSortBy": "لا يمكن الترتيب حسب '{{field}}'"
+  },
+  "login": {
+    "heading": "اعرف ما يوجد في كل مستودع.",
+    "features": {
+      "stock": "مستويات المخزون في جميع المستودعات، محدّثة دائمًا",
+      "alerts": "تنبيهات انخفاض المخزون مع كمية مقترحة لإعادة الطلب",
+      "orders": "أوامر الشراء من الطلب حتى استلام البضاعة",
+      "audit": "سجل تدقيق كامل: من فعل ماذا ومتى"
+    },
+    "title": "تسجيل الدخول",
+    "subtitle": "استخدم حسابك للمتابعة.",
+    "username": "اسم المستخدم",
+    "password": "كلمة المرور",
+    "submit": "تسجيل الدخول",
+    "submitting": "جارٍ تسجيل الدخول...",
+    "demoHint": "حسابات تجريبية: انقر على أحدها لملء النموذج",
+    "demo": {
+      "admin": "مسؤول",
+      "owner": "المالك",
+      "wmanager": "مدير المستودع",
+      "wemployee": "موظف المستودع",
+      "pmanager": "مدير المشتريات",
+      "pemployee": "موظف المشتريات"
+    }
+  },
+  "dashboard": {
+    "title": "لوحة التحكم",
+    "welcome": "مرحبًا بعودتك، {{name}}.",
+    "kpi": {
+      "products": "المنتجات",
+      "unitsInStock": "الوحدات في المخزون",
+      "belowMinimum": "أقل من الحد الأدنى للمخزون",
+      "awaitingApproval": "أوامر بانتظار الموافقة",
+      "onTheWay": "أوامر في الطريق"
+    },
+    "charts": {
+      "stockVsMin": "المخزون مقابل الحد الأدنى",
+      "inStock": "في المخزون",
+      "minimum": "الحد الأدنى",
+      "unitsByWarehouse": "الوحدات حسب المستودع",
+      "units": "الوحدات",
+      "pipeline": "مراحل أوامر الشراء"
+    },
+    "low": {
+      "title": "منتجات أقل من الحد الأدنى للمخزون",
+      "empty": "جميع المنتجات أعلى من حدّها الأدنى.",
+      "code": "الرمز",
+      "product": "المنتج",
+      "inStock": "في المخزون",
+      "minimum": "الحد الأدنى",
+      "suggestedReorder": "الكمية المقترحة لإعادة الطلب",
+      "createOrder": "إنشاء أمر شراء"
+    },
+    "moves": {
+      "title": "أحدث حركات المخزون",
+      "empty": "لا توجد حركات مخزون بعد.",
+      "date": "التاريخ",
+      "type": "النوع",
+      "product": "المنتج",
+      "warehouse": "المستودع",
+      "change": "التغيير",
+      "by": "بواسطة"
+    },
+    "pipelineBadge": "{{status}}: {{count}}"
+  },
+  "products": {
+    "title": "المنتجات",
+    "inCatalog_zero": "لا توجد منتجات في الكتالوج",
+    "inCatalog_one": "منتج واحد في الكتالوج",
+    "inCatalog_two": "منتجان في الكتالوج",
+    "inCatalog_few": "{{formatted}} منتجات في الكتالوج",
+    "inCatalog_many": "{{formatted}} منتجًا في الكتالوج",
+    "inCatalog_other": "{{formatted}} منتج في الكتالوج",
+    "search": "ابحث بالاسم أو الرمز",
+    "category": "الفئة",
+    "allCategories": "كل الفئات",
+    "lowOnly": "المخزون المنخفض فقط",
+    "empty": "لا توجد منتجات مطابقة لبحثك.",
+    "add": "إضافة منتج",
+    "columns": {
+      "code": "الرمز",
+      "name": "الاسم",
+      "category": "الفئة",
+      "unit": "الوحدة",
+      "inStock": "في المخزون",
+      "minimum": "الحد الأدنى",
+      "status": "الحالة"
+    },
+    "statusLow": "مخزون منخفض",
+    "statusOk": "جيد",
+    "minimumButton": "الحد الأدنى",
+    "form": {
+      "title": "إضافة منتج",
+      "code": "الرمز",
+      "name": "الاسم",
+      "category": "الفئة",
+      "unit": "الوحدة",
+      "unitPlaceholder": "كيس، صندوق، عبوة",
+      "minStock": "الحد الأدنى للمخزون",
+      "minStockHint": "يظهر تنبيه انخفاض المخزون عندما يقل الإجمالي في جميع المستودعات عن هذا الرقم.",
+      "submit": "إضافة المنتج",
+      "added": "تمت إضافة المنتج"
+    },
+    "minForm": {
+      "title": "الحد الأدنى للمخزون: {{name}}",
+      "label": "مستوى الحد الأدنى للمخزون",
+      "updated": "تم تحديث الحد الأدنى للمخزون"
+    }
+  },
+  "suppliers": {
+    "title": "الموردون",
+    "count_zero": "لا يوجد موردون",
+    "count_one": "مورد واحد",
+    "count_two": "موردان",
+    "count_few": "{{formatted}} موردين",
+    "count_many": "{{formatted}} موردًا",
+    "count_other": "{{formatted}} مورد",
+    "search": "ابحث بالاسم أو جهة الاتصال أو الهاتف أو البريد الإلكتروني",
+    "empty": "لم يتم العثور على موردين.",
+    "add": "إضافة مورد",
+    "columns": {
+      "supplier": "المورد",
+      "contactPerson": "جهة الاتصال",
+      "phone": "الهاتف",
+      "email": "البريد الإلكتروني"
+    },
+    "form": {
+      "title": "إضافة مورد",
+      "companyName": "اسم الشركة",
+      "contactPerson": "جهة الاتصال",
+      "phone": "الهاتف",
+      "email": "البريد الإلكتروني",
+      "submit": "إضافة المورد",
+      "added": "تمت إضافة المورد"
+    }
+  },
+  "warehouses": {
+    "title": "المستودعات",
+    "count_zero": "لا توجد مستودعات",
+    "count_one": "مستودع واحد",
+    "count_two": "مستودعان",
+    "count_few": "{{formatted}} مستودعات",
+    "count_many": "{{formatted}} مستودعًا",
+    "count_other": "{{formatted}} مستودع",
+    "search": "ابحث بالاسم أو الموقع",
+    "locationFilter": "تصفية حسب الموقع",
+    "empty": "لم يتم العثور على مستودعات.",
+    "add": "إضافة مستودع",
+    "columns": {
+      "warehouse": "المستودع",
+      "location": "الموقع",
+      "products": "المنتجات المخزّنة",
+      "units": "إجمالي الوحدات"
+    },
+    "form": {
+      "title": "إضافة مستودع",
+      "name": "الاسم",
+      "location": "الموقع",
+      "submit": "إضافة المستودع",
+      "added": "تمت إضافة المستودع"
+    }
+  },
+  "users": {
+    "title": "المستخدمون",
+    "subtitle_zero": "لا توجد حسابات. يحدد الدور ما يمكن لكل شخص رؤيته وفعله.",
+    "subtitle_one": "حساب واحد. يحدد الدور ما يمكن لكل شخص رؤيته وفعله.",
+    "subtitle_two": "حسابان. يحدد الدور ما يمكن لكل شخص رؤيته وفعله.",
+    "subtitle_few": "{{formatted}} حسابات. يحدد الدور ما يمكن لكل شخص رؤيته وفعله.",
+    "subtitle_many": "{{formatted}} حسابًا. يحدد الدور ما يمكن لكل شخص رؤيته وفعله.",
+    "subtitle_other": "{{formatted}} حساب. يحدد الدور ما يمكن لكل شخص رؤيته وفعله.",
+    "search": "ابحث باسم المستخدم أو الاسم",
+    "role": "الدور",
+    "allRoles": "كل الأدوار",
+    "empty": "لا يوجد مستخدمون مطابقون لعوامل التصفية.",
+    "add": "إضافة مستخدم",
+    "you": "أنت",
+    "delete": "حذف",
+    "deleteDialog": {
+      "title": "حذف المستخدم",
+      "message": "هل تريد حذف الحساب {{username}} ({{role}})؟",
+      "warning": "لا يمكن التراجع عن هذا الإجراء. تحتفظ أوامر الشراء وحركات المخزون وسجل التدقيق باسم المستخدم كنص، لذلك يبقى السجل التاريخي سليمًا. وسيتم تسجيل خروج المستخدم فورًا.",
+      "confirm": "حذف المستخدم",
+      "deleted": "تم حذف المستخدم"
+    },
+    "columns": {
+      "username": "اسم المستخدم",
+      "fullName": "الاسم الكامل",
+      "role": "الدور"
+    },
+    "form": {
+      "title": "إضافة مستخدم",
+      "username": "اسم المستخدم",
+      "fullName": "الاسم الكامل",
+      "password": "كلمة المرور",
+      "passwordHint": "4 أحرف على الأقل",
+      "role": "الدور",
+      "submit": "إضافة المستخدم",
+      "added": "تمت إضافة المستخدم"
+    }
+  },
+  "stock": {
+    "title": "المخزون",
+    "subtitle": "الكميات في كل مستودع، وكل تغيير طرأ عليها.",
+    "receive": "استلام",
+    "issue": "صرف",
+    "count": "جرد",
+    "transfer": "تحويل",
+    "tabLevels": "حسب المستودع",
+    "tabMoves": "الحركات",
+    "search": "ابحث بالاسم أو الرمز",
+    "searchMoves": "ابحث بالمنتج أو السبب",
+    "warehouse": "المستودع",
+    "allWarehouses": "كل المستودعات",
+    "movementType": "نوع الحركة",
+    "allTypes": "كل الأنواع",
+    "levelsEmpty": "لا يوجد مخزون.",
+    "movesEmpty": "لا توجد حركات مخزون مطابقة لعوامل التصفية.",
+    "levelColumns": {
+      "code": "الرمز",
+      "product": "المنتج",
+      "warehouse": "المستودع",
+      "quantity": "الكمية",
+      "unit": "الوحدة"
+    },
+    "moveColumns": {
+      "date": "التاريخ",
+      "type": "النوع",
+      "product": "المنتج",
+      "warehouse": "المستودع",
+      "change": "التغيير",
+      "reason": "السبب",
+      "by": "بواسطة"
+    },
+    "modes": {
+      "receive": { "title": "استلام مخزون", "quantity": "الكمية المستلمة", "done": "تم استلام المخزون" },
+      "issue": { "title": "صرف مخزون", "quantity": "الكمية المصروفة", "done": "تم صرف المخزون" },
+      "adjust": { "title": "تحديد الكمية المجرودة", "quantity": "الكمية المجرودة", "done": "تمت تسوية المخزون" },
+      "transfer": { "title": "تحويل بين المستودعات", "quantity": "الكمية المراد تحويلها", "done": "تم تحويل المخزون" }
+    },
+    "form": {
+      "product": "المنتج",
+      "warehouse": "المستودع",
+      "fromWarehouse": "من المستودع",
+      "toWarehouse": "إلى المستودع",
+      "available": "المتاح الآن في هذا المستودع:",
+      "reason": "السبب",
+      "reasonRequired": "مطلوب: اشرح سبب الفرق.",
+      "reasonOptional": "اختياري"
+    }
+  },
+  "orders": {
+    "title": "أوامر الشراء",
+    "subtitle": "أنشئ أوامر الشراء ووافق عليها وأرسلها واستلمها.",
+    "new": "أمر شراء جديد",
+    "all": "الكل",
+    "filterByStatus": "تصفية حسب الحالة",
+    "supplier": "المورد",
+    "allSuppliers": "كل الموردين",
+    "empty": "لا توجد أوامر شراء في هذا العرض.",
+    "open": "فتح",
+    "productsCount_zero": "لا منتجات",
+    "productsCount_one": "منتج واحد",
+    "productsCount_two": "منتجان",
+    "productsCount_few": "{{formatted}} منتجات",
+    "productsCount_many": "{{formatted}} منتجًا",
+    "productsCount_other": "{{formatted}} منتج",
+    "columns": {
+      "order": "الأمر",
+      "supplier": "المورد",
+      "items": "البنود",
+      "status": "الحالة",
+      "createdBy": "أنشأه",
+      "date": "التاريخ"
+    },
+    "form": {
+      "title": "أمر شراء جديد",
+      "supplier": "المورد",
+      "products": "المنتجات",
+      "productN": "المنتج {{n}}",
+      "quantityN": "الكمية {{n}}",
+      "removeProduct": "إزالة المنتج",
+      "addProduct": "إضافة منتج آخر",
+      "submit": "إنشاء الأمر ({{units}})",
+      "created": "تم إنشاء أمر الشراء وهو بانتظار الموافقة"
+    },
+    "detail": {
+      "title": "أمر الشراء {{number}}",
+      "progress": "تقدّم الأمر",
+      "rejectedBy": "رفض {{name}} هذا الأمر.",
+      "supplier": "المورد",
+      "contact": "جهة الاتصال",
+      "status": "الحالة",
+      "created": "الإنشاء",
+      "createdValue": "{{user}}، {{date}}",
+      "approvedBy": "اعتمده",
+      "rejectedByLabel": "رفضه",
+      "code": "الرمز",
+      "product": "المنتج",
+      "quantity": "الكمية",
+      "totalUnits": "إجمالي الوحدات",
+      "print": "طباعة / حفظ كملف PDF",
+      "reject": "رفض",
+      "approve": "موافقة",
+      "send": "إرسال إلى المورد",
+      "receivingWarehouse": "المستودع المستلِم",
+      "receive": "استلام البضاعة",
+      "steps": {
+        "PENDING": "تم الإنشاء",
+        "APPROVED": "تمت الموافقة",
+        "SENT": "أُرسل إلى المورد",
+        "RECEIVED": "تم الاستلام"
+      },
+      "toasts": {
+        "rejected": "تم رفض الأمر",
+        "approved": "تمت الموافقة على الأمر",
+        "sent": "تم إرسال الأمر إلى المورد",
+        "received": "تم استلام البضاعة وتحديث المخزون"
+      }
+    }
+  },
+  "audit": {
+    "title": "سجل التدقيق",
+    "subtitle": "كل إجراء: من فعل ماذا ومتى. ابحث فيه أو صفّه أو تصفّح السجل كاملًا.",
+    "search": "ابحث بالمستخدم أو التفاصيل",
+    "action": "الإجراء",
+    "allActions": "كل الإجراءات",
+    "empty": "لا توجد إجراءات مطابقة لعوامل التصفية.",
+    "columns": {
+      "date": "التاريخ",
+      "user": "المستخدم",
+      "action": "الإجراء",
+      "details": "التفاصيل"
+    }
+  }
+}

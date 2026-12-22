@@ -1,6 +1,7 @@
 package com.scim.config;
 
 import com.scim.security.JwtAuthenticationFilter;
+import com.scim.repo.AppUserRepository;
 import com.scim.security.JwtService;
 import com.scim.security.SecurityErrorHandler;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
     private final JwtService jwtService;
     private final SecurityErrorHandler securityErrorHandler;
+    private final AppUserRepository users;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -45,7 +47,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/login").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, users::existsByUsername), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

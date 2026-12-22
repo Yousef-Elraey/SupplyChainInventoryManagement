@@ -1,0 +1,449 @@
+{
+  "app": {
+    "name": "Inventory Platform",
+    "tagline": "Supply chain & stock control"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "ar": "العربية"
+  },
+  "nav": {
+    "main": "Main",
+    "dashboard": "Dashboard",
+    "products": "Products",
+    "stock": "Stock",
+    "orders": "Purchase orders",
+    "suppliers": "Suppliers",
+    "warehouses": "Warehouses",
+    "audit": "Audit log",
+    "users": "Users",
+    "openMenu": "Open menu"
+  },
+  "common": {
+    "refresh": "Refresh",
+    "tryAgain": "Try again",
+    "close": "Close",
+    "loading": "Loading",
+    "logout": "Log out",
+    "search": "Search",
+    "nothingHere": "Nothing here yet",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "save": "Save",
+    "optional": "Optional",
+    "clearFilters": "Clear filters",
+    "from": "From",
+    "to": "To",
+    "found": "{{formatted}} found",
+    "listSeparator": ", "
+  },
+  "table": {
+    "nothingToShow": "Nothing to show",
+    "range": "{{from}}–{{to}} of {{total}}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
+  },
+  "units": {
+    "count_one": "{{formatted}} unit",
+    "count_other": "{{formatted}} units"
+  },
+  "status": {
+    "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "SENT": "Sent",
+    "RECEIVED": "Received",
+    "REJECTED": "Rejected"
+  },
+  "movementType": {
+    "IN": "Received",
+    "OUT": "Issued",
+    "ADJUST": "Adjusted",
+    "TRANSFER_IN": "Transfer in",
+    "TRANSFER_OUT": "Transfer out"
+  },
+  "roles": {
+    "OWNER": "Business owner",
+    "WAREHOUSE_MANAGER": "Warehouse manager",
+    "WAREHOUSE_EMPLOYEE": "Warehouse employee",
+    "PROCUREMENT_MANAGER": "Procurement manager",
+    "PROCUREMENT_EMPLOYEE": "Procurement employee",
+    "ADMIN": "System administrator"
+  },
+  "auditActions": {
+    "LOGIN": "Login",
+    "LOGOUT": "Logout",
+    "USER_ADDED": "User added",
+    "USER_DELETED": "User deleted",
+    "PRODUCT_ADDED": "Product added",
+    "MIN_STOCK_SET": "Minimum stock set",
+    "SUPPLIER_ADDED": "Supplier added",
+    "WAREHOUSE_ADDED": "Warehouse added",
+    "STOCK_IN": "Stock received",
+    "STOCK_OUT": "Stock issued",
+    "STOCK_ADJUST": "Stock adjusted",
+    "STOCK_TRANSFER_OUT": "Stock transfer out",
+    "STOCK_TRANSFER_IN": "Stock transfer in",
+    "PO_CREATED": "Order created",
+    "PO_APPROVED": "Order approved",
+    "PO_REJECTED": "Order rejected",
+    "PO_SENT": "Order sent",
+    "PO_RECEIVED": "Order received"
+  },
+  "errors": {
+    "network": "Cannot reach the server. Check your connection and try again.",
+    "requestFailed": "The request failed (error {{status}}).",
+    "unknown": "Something went wrong."
+  },
+  "apiErrors": {
+    "wrongLogin": "Wrong username or password",
+    "pleaseLogin": "Please log in",
+    "forbidden": "Your role is not allowed to do this",
+    "sessionExpired": "Your session has expired, please log in again",
+    "invalidToken": "Invalid login token, please log in again",
+    "accountGone": "This account no longer exists",
+    "userNotFound": "User not found",
+    "cannotDeleteSelf": "You cannot delete your own account",
+    "userPasswordRequired": "Enter a username and a password of at least 4 characters",
+    "roleRequired": "Choose a valid role",
+    "usernameTaken": "This username is already taken",
+    "productCodeNameRequired": "Product code and name are required",
+    "productCodeExists": "A product with this code already exists",
+    "minStockInvalid": "Enter a minimum stock of 0 or more",
+    "minStockNegative": "Minimum stock cannot be negative",
+    "productNotFound": "Product not found",
+    "supplierNameRequired": "Supplier name is required",
+    "supplierNotFound": "Supplier not found",
+    "warehouseNameRequired": "Warehouse name is required",
+    "warehouseNotFound": "Warehouse not found",
+    "chooseProduct": "Choose a product",
+    "chooseWarehouse": "Choose a warehouse",
+    "chooseProductAndWarehouse": "Choose a product and a warehouse",
+    "chooseBothWarehouses": "Choose both warehouses",
+    "differentWarehouses": "Choose two different warehouses",
+    "quantityPositive": "Quantity must be greater than 0",
+    "countedNegative": "Counted quantity cannot be negative",
+    "reasonRequired": "Write a reason for the adjustment",
+    "orderNotFound": "Purchase order not found",
+    "chooseSupplier": "Choose a supplier",
+    "orderNeedsItems": "Add at least one product to the order",
+    "itemNeedsProductQty": "Each item needs a product and a quantity above 0",
+    "chooseReceivingWarehouse": "Choose the warehouse that received the goods",
+    "notEnoughStock": "Not enough stock of {{product}} in {{warehouse}} (available: {{available}})",
+    "orderStatusNotAllowed": "This action is not allowed while the order is {{status}}",
+    "cannotSortBy": "Cannot sort by '{{field}}'"
+  },
+  "login": {
+    "heading": "Know what is in every warehouse.",
+    "features": {
+      "stock": "Stock levels across all warehouses, always up to date",
+      "alerts": "Low-stock alerts with a suggested reorder quantity",
+      "orders": "Purchase orders from request to goods receiving",
+      "audit": "A full audit trail: who did what, and when"
+    },
+    "title": "Log in",
+    "subtitle": "Use your account to continue.",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Log in",
+    "submitting": "Logging in...",
+    "demoHint": "Demo accounts: click one to fill the form",
+    "demo": {
+      "admin": "Admin",
+      "owner": "Owner",
+      "wmanager": "Warehouse manager",
+      "wemployee": "Warehouse employee",
+      "pmanager": "Procurement manager",
+      "pemployee": "Procurement employee"
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome back, {{name}}.",
+    "kpi": {
+      "products": "Products",
+      "unitsInStock": "Units in stock",
+      "belowMinimum": "Below minimum stock",
+      "awaitingApproval": "Orders awaiting approval",
+      "onTheWay": "Orders on the way"
+    },
+    "charts": {
+      "stockVsMin": "Stock vs minimum level",
+      "inStock": "In stock",
+      "minimum": "Minimum",
+      "unitsByWarehouse": "Units by warehouse",
+      "units": "Units",
+      "pipeline": "Purchase order pipeline"
+    },
+    "low": {
+      "title": "Products below minimum stock",
+      "empty": "All products are above their minimum level.",
+      "code": "Code",
+      "product": "Product",
+      "inStock": "In stock",
+      "minimum": "Minimum",
+      "suggestedReorder": "Suggested reorder",
+      "createOrder": "Create order"
+    },
+    "moves": {
+      "title": "Recent stock movements",
+      "empty": "No stock movements yet.",
+      "date": "Date",
+      "type": "Type",
+      "product": "Product",
+      "warehouse": "Warehouse",
+      "change": "Change",
+      "by": "By"
+    },
+    "pipelineBadge": "{{status}}: {{count}}"
+  },
+  "products": {
+    "title": "Products",
+    "inCatalog_one": "{{formatted}} product in the catalog",
+    "inCatalog_other": "{{formatted}} products in the catalog",
+    "search": "Search by name or code",
+    "category": "Category",
+    "allCategories": "All categories",
+    "lowOnly": "Low stock only",
+    "empty": "No products match your search.",
+    "add": "Add product",
+    "columns": {
+      "code": "Code",
+      "name": "Name",
+      "category": "Category",
+      "unit": "Unit",
+      "inStock": "In stock",
+      "minimum": "Minimum",
+      "status": "Status"
+    },
+    "statusLow": "Low stock",
+    "statusOk": "OK",
+    "minimumButton": "Minimum",
+    "form": {
+      "title": "Add product",
+      "code": "Code",
+      "name": "Name",
+      "category": "Category",
+      "unit": "Unit",
+      "unitPlaceholder": "bag, box, pack",
+      "minStock": "Minimum stock",
+      "minStockHint": "A low-stock alert appears when the total in all warehouses falls below this number.",
+      "submit": "Add product",
+      "added": "Product added"
+    },
+    "minForm": {
+      "title": "Minimum stock: {{name}}",
+      "label": "Minimum stock level",
+      "updated": "Minimum stock updated"
+    }
+  },
+  "suppliers": {
+    "title": "Suppliers",
+    "count_one": "{{formatted}} supplier",
+    "count_other": "{{formatted}} suppliers",
+    "search": "Search by name, contact, phone or email",
+    "empty": "No suppliers found.",
+    "add": "Add supplier",
+    "columns": {
+      "supplier": "Supplier",
+      "contactPerson": "Contact person",
+      "phone": "Phone",
+      "email": "Email"
+    },
+    "form": {
+      "title": "Add supplier",
+      "companyName": "Company name",
+      "contactPerson": "Contact person",
+      "phone": "Phone",
+      "email": "Email",
+      "submit": "Add supplier",
+      "added": "Supplier added"
+    }
+  },
+  "warehouses": {
+    "title": "Warehouses",
+    "count_one": "{{formatted}} warehouse",
+    "count_other": "{{formatted}} warehouses",
+    "search": "Search by name or location",
+    "locationFilter": "Filter by location",
+    "empty": "No warehouses found.",
+    "add": "Add warehouse",
+    "columns": {
+      "warehouse": "Warehouse",
+      "location": "Location",
+      "products": "Products stored",
+      "units": "Total units"
+    },
+    "form": {
+      "title": "Add warehouse",
+      "name": "Name",
+      "location": "Location",
+      "submit": "Add warehouse",
+      "added": "Warehouse added"
+    }
+  },
+  "users": {
+    "title": "Users",
+    "subtitle_one": "{{formatted}} account. A role decides what each person can see and do.",
+    "subtitle_other": "{{formatted}} accounts. A role decides what each person can see and do.",
+    "search": "Search by username or name",
+    "role": "Role",
+    "allRoles": "All roles",
+    "empty": "No users match these filters.",
+    "add": "Add user",
+    "you": "You",
+    "delete": "Delete",
+    "deleteDialog": {
+      "title": "Delete user",
+      "message": "Delete the account {{username}} ({{role}})?",
+      "warning": "This cannot be undone. Orders, stock movements and the audit log keep the username as text, so the history stays intact. The user is logged out immediately.",
+      "confirm": "Delete user",
+      "deleted": "User deleted"
+    },
+    "columns": {
+      "username": "Username",
+      "fullName": "Full name",
+      "role": "Role"
+    },
+    "form": {
+      "title": "Add user",
+      "username": "Username",
+      "fullName": "Full name",
+      "password": "Password",
+      "passwordHint": "At least 4 characters",
+      "role": "Role",
+      "submit": "Add user",
+      "added": "User added"
+    }
+  },
+  "stock": {
+    "title": "Stock",
+    "subtitle": "Quantities in every warehouse, and every change made to them.",
+    "receive": "Receive",
+    "issue": "Issue",
+    "count": "Count",
+    "transfer": "Transfer",
+    "tabLevels": "By warehouse",
+    "tabMoves": "Movements",
+    "search": "Search by name or code",
+    "searchMoves": "Search by product or reason",
+    "warehouse": "Warehouse",
+    "allWarehouses": "All warehouses",
+    "movementType": "Movement type",
+    "allTypes": "All types",
+    "levelsEmpty": "No stock found.",
+    "movesEmpty": "No stock movements match these filters.",
+    "levelColumns": {
+      "code": "Code",
+      "product": "Product",
+      "warehouse": "Warehouse",
+      "quantity": "Quantity",
+      "unit": "Unit"
+    },
+    "moveColumns": {
+      "date": "Date",
+      "type": "Type",
+      "product": "Product",
+      "warehouse": "Warehouse",
+      "change": "Change",
+      "reason": "Reason",
+      "by": "By"
+    },
+    "modes": {
+      "receive": { "title": "Receive stock", "quantity": "Quantity received", "done": "Stock received" },
+      "issue": { "title": "Issue stock", "quantity": "Quantity issued", "done": "Stock issued" },
+      "adjust": { "title": "Set counted quantity", "quantity": "Counted quantity", "done": "Stock adjusted" },
+      "transfer": { "title": "Transfer between warehouses", "quantity": "Quantity to transfer", "done": "Stock transferred" }
+    },
+    "form": {
+      "product": "Product",
+      "warehouse": "Warehouse",
+      "fromWarehouse": "From warehouse",
+      "toWarehouse": "To warehouse",
+      "available": "Available now in this warehouse:",
+      "reason": "Reason",
+      "reasonRequired": "Required: explain the difference.",
+      "reasonOptional": "Optional"
+    }
+  },
+  "orders": {
+    "title": "Purchase orders",
+    "subtitle": "Create, approve, send and receive orders.",
+    "new": "New purchase order",
+    "all": "All",
+    "filterByStatus": "Filter by status",
+    "supplier": "Supplier",
+    "allSuppliers": "All suppliers",
+    "empty": "No purchase orders in this view.",
+    "open": "Open",
+    "productsCount_one": "{{formatted}} product",
+    "productsCount_other": "{{formatted}} products",
+    "columns": {
+      "order": "Order",
+      "supplier": "Supplier",
+      "items": "Items",
+      "status": "Status",
+      "createdBy": "Created by",
+      "date": "Date"
+    },
+    "form": {
+      "title": "New purchase order",
+      "supplier": "Supplier",
+      "products": "Products",
+      "productN": "Product {{n}}",
+      "quantityN": "Quantity {{n}}",
+      "removeProduct": "Remove product",
+      "addProduct": "Add another product",
+      "submit": "Create order ({{units}})",
+      "created": "Purchase order created and waiting for approval"
+    },
+    "detail": {
+      "title": "Purchase order {{number}}",
+      "progress": "Order progress",
+      "rejectedBy": "This order was rejected by {{name}}.",
+      "supplier": "Supplier",
+      "contact": "Contact",
+      "status": "Status",
+      "created": "Created",
+      "createdValue": "{{user}}, {{date}}",
+      "approvedBy": "Approved by",
+      "rejectedByLabel": "Rejected by",
+      "code": "Code",
+      "product": "Product",
+      "quantity": "Quantity",
+      "totalUnits": "Total units",
+      "print": "Print / Save as PDF",
+      "reject": "Reject",
+      "approve": "Approve",
+      "send": "Send to supplier",
+      "receivingWarehouse": "Receiving warehouse",
+      "receive": "Receive goods",
+      "steps": {
+        "PENDING": "Created",
+        "APPROVED": "Approved",
+        "SENT": "Sent to supplier",
+        "RECEIVED": "Received"
+      },
+      "toasts": {
+        "rejected": "Order rejected",
+        "approved": "Order approved",
+        "sent": "Order sent to the supplier",
+        "received": "Goods received and stock updated"
+      }
+    }
+  },
+  "audit": {
+    "title": "Audit log",
+    "subtitle": "Every action: who did what, and when. Search it, filter it, or page through the whole history.",
+    "search": "Search by user or details",
+    "action": "Action",
+    "allActions": "All actions",
+    "empty": "No actions match these filters.",
+    "columns": {
+      "date": "Date",
+      "user": "User",
+      "action": "Action",
+      "details": "Details"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api, getToken, setToken } from './api.js'
 
 // Same names as the Java enum com.scim.model.Role
@@ -29,6 +30,7 @@ const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
 export function AuthProvider({ children }) {
+  const { t } = useTranslation()
   const [user, setUser] = useState(null)
   const [roles, setRoles] = useState({})
   const [ready, setReady] = useState(false)
@@ -93,9 +95,12 @@ export function AuthProvider({ children }) {
 
   const can = useCallback((perm) => !!user && PERM[perm].includes(user.role), [user])
 
+  // The role name is shown from the translation files (roles.<ENUM>); the backend's English label is only a fallback
+  const roleLabel = useCallback((r) => t(`roles.${r}`, { defaultValue: roles[r] || r }), [t, roles])
+
   const value = useMemo(
-    () => ({ user, roles, ready, notice, login, logout, can, roleLabel: (r) => roles[r] || r }),
-    [user, roles, ready, notice, login, logout, can],
+    () => ({ user, roles, ready, notice, login, logout, can, roleLabel }),
+    [user, roles, ready, notice, login, logout, can, roleLabel],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

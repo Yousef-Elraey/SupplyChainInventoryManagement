@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useServerTable } from '../useServerTable.js'
+import { errorMessage } from '../i18n/errors.js'
+import { useFormat } from '../i18n/useFormat.js'
 import { Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 
 function AddSupplierModal({ onClose, onDone }) {
+  const { t } = useTranslation()
   const toast = useToast()
   const [f, setF] = useState({ name: '', contactPerson: '', phone: '', email: '' })
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
@@ -13,23 +17,23 @@ function AddSupplierModal({ onClose, onDone }) {
     e.preventDefault()
     try {
       await api.post('/api/suppliers', f)
-      toast.success('Supplier added')
+      toast.success(t('suppliers.form.added'))
       onDone()
     } catch (err) {
-      toast.error(err.message)
+      toast.error(errorMessage(err))
     }
   }
   return (
-    <Modal title="Add supplier" onClose={onClose} footer={<>
-      <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
-      <Button type="submit" form="supplier-form">Add supplier</Button>
+    <Modal title={t('suppliers.form.title')} onClose={onClose} footer={<>
+      <Button variant="secondary" type="button" onClick={onClose}>{t('common.cancel')}</Button>
+      <Button type="submit" form="supplier-form">{t('suppliers.form.submit')}</Button>
     </>}>
       <form id="supplier-form" onSubmit={submit}>
-        <Field label="Company name"><input value={f.name} onChange={set('name')} required autoFocus /></Field>
-        <Field label="Contact person"><input value={f.contactPerson} onChange={set('contactPerson')} /></Field>
+        <Field label={t('suppliers.form.companyName')}><input value={f.name} onChange={set('name')} required autoFocus /></Field>
+        <Field label={t('suppliers.form.contactPerson')}><input value={f.contactPerson} onChange={set('contactPerson')} /></Field>
         <div className="form-row">
-          <Field label="Phone"><input value={f.phone} onChange={set('phone')} /></Field>
-          <Field label="Email"><input type="email" value={f.email} onChange={set('email')} /></Field>
+          <Field label={t('suppliers.form.phone')}><input value={f.phone} onChange={set('phone')} dir="ltr" /></Field>
+          <Field label={t('suppliers.form.email')}><input type="email" value={f.email} onChange={set('email')} dir="ltr" /></Field>
         </div>
       </form>
     </Modal>
@@ -37,9 +41,11 @@ function AddSupplierModal({ onClose, onDone }) {
 }
 
 export default function Suppliers() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { can } = useAuth()
   // The backend searches, sorts and pages the suppliers (POST /api/suppliers/search)
-  const t = useServerTable({
+  const table = useServerTable({
     url: '/api/suppliers/search',
     size: 10,
     initialFilters: { keyword: '' },
@@ -47,25 +53,28 @@ export default function Suppliers() {
   })
   const [adding, setAdding] = useState(false)
 
-  if (t.loading) return <Spinner />
-  if (t.error && !t.data) return <ErrorState message={t.error} onRetry={t.reload} />
+  if (table.loading) return <Spinner />
+  if (table.error && !table.data) return <ErrorState message={table.error} onRetry={table.reload} />
+
+  const total = table.data.totalElements
+  const formatted = fmt.number(total)
   const columns = [
-    { key: 'name', header: 'Supplier', sortKey: 'name', render: (s) => <b>{s.name}</b> },
-    { key: 'contactPerson', header: 'Contact person', sortKey: 'contactPerson' },
-    { key: 'phone', header: 'Phone', sortKey: 'phone' },
-    { key: 'email', header: 'Email', sortKey: 'email' },
+    { key: 'name', header: t('suppliers.columns.supplier'), sortKey: 'name', render: (s) => <b>{s.name}</b> },
+    { key: 'contactPerson', header: t('suppliers.columns.contactPerson'), sortKey: 'contactPerson' },
+    { key: 'phone', header: t('suppliers.columns.phone'), sortKey: 'phone', render: (s) => <span dir="ltr">{s.phone}</span> },
+    { key: 'email', header: t('suppliers.columns.email'), sortKey: 'email', render: (s) => <span dir="ltr">{s.email}</span> },
   ]
   return (
     <>
-      <PageHeader title="Suppliers" subtitle={`${t.data.totalElements} ${t.hasFilters ? 'found' : 'suppliers'}`}>
-        {can('supplierWrite') && <Button icon={Plus} onClick={() => setAdding(true)}>Add supplier</Button>}
+      <PageHeader title={t('suppliers.title')} subtitle={table.hasFilters ? t('common.found', { formatted }) : t('suppliers.count', { count: total, formatted })}>
+        {can('supplierWrite') && <Button icon={Plus} onClick={() => setAdding(true)}>{t('suppliers.add')}</Button>}
       </PageHeader>
       <div className="toolbar">
-        <SearchInput value={t.filters.keyword} onChange={(v) => t.setFilter('keyword', v)} placeholder="Search by name, contact, phone or email" />
+        <SearchInput value={table.filters.keyword} onChange={(v) => table.setFilter('keyword', v)} placeholder={t('suppliers.search')} />
       </div>
-      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
-      <DataTable columns={columns} rows={t.rows} empty="No suppliers found." server={t.server} />
-      {adding && <AddSupplierModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); t.reload() }} />}
+      {table.error && <ErrorState message={table.error} onRetry={table.reload} />}
+      <DataTable columns={columns} rows={table.rows} empty={t('suppliers.empty')} server={table.server} />
+      {adding && <AddSupplierModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); table.reload() }} />}
     </>
   )
 }

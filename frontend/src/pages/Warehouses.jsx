@@ -1,38 +1,44 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useApi } from '../useApi.js'
 import { useServerTable } from '../useServerTable.js'
+import { errorMessage } from '../i18n/errors.js'
+import { useFormat } from '../i18n/useFormat.js'
 import { Button, DataTable, ErrorState, Field, Modal, PageHeader, SearchInput, Spinner, useToast } from '../components/ui.jsx'
 
 function AddWarehouseModal({ onClose, onDone }) {
+  const { t } = useTranslation()
   const toast = useToast()
   const [f, setF] = useState({ name: '', location: '' })
   async function submit(e) {
     e.preventDefault()
     try {
       await api.post('/api/warehouses', f)
-      toast.success('Warehouse added')
+      toast.success(t('warehouses.form.added'))
       onDone()
     } catch (err) {
-      toast.error(err.message)
+      toast.error(errorMessage(err))
     }
   }
   return (
-    <Modal title="Add warehouse" onClose={onClose} footer={<>
-      <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
-      <Button type="submit" form="warehouse-form">Add warehouse</Button>
+    <Modal title={t('warehouses.form.title')} onClose={onClose} footer={<>
+      <Button variant="secondary" type="button" onClick={onClose}>{t('common.cancel')}</Button>
+      <Button type="submit" form="warehouse-form">{t('warehouses.form.submit')}</Button>
     </>}>
       <form id="warehouse-form" onSubmit={submit}>
-        <Field label="Name"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></Field>
-        <Field label="Location"><input value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></Field>
+        <Field label={t('warehouses.form.name')}><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required autoFocus /></Field>
+        <Field label={t('warehouses.form.location')}><input value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></Field>
       </form>
     </Modal>
   )
 }
 
 export default function Warehouses() {
+  const { t } = useTranslation()
+  const fmt = useFormat()
   const { can } = useAuth()
 
   // Products stored and total units per warehouse, worked out from the stock levels: { warehouseId: { products, units } }
@@ -49,7 +55,7 @@ export default function Warehouses() {
   }, [])
 
   // The warehouses are searched, sorted and paged by the backend (POST /api/warehouses/search)
-  const t = useServerTable({
+  const table = useServerTable({
     url: '/api/warehouses/search',
     size: 10,
     initialFilters: { keyword: '', location: '' },
@@ -58,39 +64,41 @@ export default function Warehouses() {
   const [adding, setAdding] = useState(false)
 
   if (stats.error && !stats.data) return <ErrorState message={stats.error} onRetry={stats.reload} />
-  if (t.error && !t.data) return <ErrorState message={t.error} onRetry={t.reload} />
-  if (stats.loading || t.loading) return <Spinner />
+  if (table.error && !table.data) return <ErrorState message={table.error} onRetry={table.reload} />
+  if (stats.loading || table.loading) return <Spinner />
 
   const refresh = () => {
-    t.reload()
+    table.reload()
     stats.reload()
   }
-  const rows = t.rows.map((w) => ({ ...w, products: stats.data[w.id]?.products ?? 0, units: stats.data[w.id]?.units ?? 0 }))
+  const total = table.data.totalElements
+  const formatted = fmt.number(total)
+  const rows = table.rows.map((w) => ({ ...w, products: stats.data[w.id]?.products ?? 0, units: stats.data[w.id]?.units ?? 0 }))
   const columns = [
-    { key: 'name', header: 'Warehouse', sortKey: 'name', render: (w) => <b>{w.name}</b> },
-    { key: 'location', header: 'Location', sortKey: 'location' },
-    { key: 'products', header: 'Products stored', align: 'right', render: (w) => <span className="num">{w.products}</span> },
-    { key: 'units', header: 'Total units', align: 'right', render: (w) => <b className="num">{w.units}</b> },
+    { key: 'name', header: t('warehouses.columns.warehouse'), sortKey: 'name', render: (w) => <b>{w.name}</b> },
+    { key: 'location', header: t('warehouses.columns.location'), sortKey: 'location' },
+    { key: 'products', header: t('warehouses.columns.products'), align: 'right', render: (w) => <span className="num">{fmt.number(w.products)}</span> },
+    { key: 'units', header: t('warehouses.columns.units'), align: 'right', render: (w) => <b className="num">{fmt.number(w.units)}</b> },
   ]
   return (
     <>
-      <PageHeader title="Warehouses" subtitle={`${t.data.totalElements} ${t.hasFilters ? 'found' : 'warehouses'}`}>
-        {can('warehouseWrite') && <Button icon={Plus} onClick={() => setAdding(true)}>Add warehouse</Button>}
+      <PageHeader title={t('warehouses.title')} subtitle={table.hasFilters ? t('common.found', { formatted }) : t('warehouses.count', { count: total, formatted })}>
+        {can('warehouseWrite') && <Button icon={Plus} onClick={() => setAdding(true)}>{t('warehouses.add')}</Button>}
       </PageHeader>
       <div className="toolbar">
-        <SearchInput value={t.filters.keyword} onChange={(v) => t.setFilter('keyword', v)} placeholder="Search by name or location" />
+        <SearchInput value={table.filters.keyword} onChange={(v) => table.setFilter('keyword', v)} placeholder={t('warehouses.search')} />
         <input
           type="search"
-          value={t.filters.location}
-          onChange={(e) => t.setFilter('location', e.target.value)}
-          placeholder="Filter by location"
-          aria-label="Filter by location"
+          value={table.filters.location}
+          onChange={(e) => table.setFilter('location', e.target.value)}
+          placeholder={t('warehouses.locationFilter')}
+          aria-label={t('warehouses.locationFilter')}
           style={{ width: 'auto' }}
         />
-        {t.hasFilters && <Button variant="secondary" size="sm" onClick={t.clearFilters}>Clear filters</Button>}
+        {table.hasFilters && <Button variant="secondary" size="sm" onClick={table.clearFilters}>{t('common.clearFilters')}</Button>}
       </div>
-      {t.error && <ErrorState message={t.error} onRetry={t.reload} />}
-      <DataTable columns={columns} rows={rows} empty="No warehouses found." server={t.server} />
+      {table.error && <ErrorState message={table.error} onRetry={table.reload} />}
+      <DataTable columns={columns} rows={rows} empty={t('warehouses.empty')} server={table.server} />
       {adding && <AddWarehouseModal onClose={() => setAdding(false)} onDone={() => { setAdding(false); refresh() }} />}
     </>
   )

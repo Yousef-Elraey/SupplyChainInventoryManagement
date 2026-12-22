@@ -1,8 +1,17 @@
 // All calls to the Spring Boot backend go through this file.
 export class ApiError extends Error {
-  constructor(message, status) {
+  /**
+   * @param message       English text, for logs and as a last resort
+   * @param status        HTTP status (0 = the server could not be reached)
+   * @param serverMessage the exact {"message"} the backend sent, or '' when there was none
+   * @param network       true when the request never got an answer (server down, offline)
+   * The UI does not show `message` directly: errorMessage() in i18n/errors.js translates it.
+   */
+  constructor(message, status, { serverMessage = '', network = false } = {}) {
     super(message)
     this.status = status
+    this.serverMessage = serverMessage
+    this.network = network
   }
 }
 
@@ -38,7 +47,12 @@ async function request(method, url, body) {
   if (body) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
-  const res = await fetch(BASE + url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  let res
+  try {
+    res = await fetch(BASE + url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  } catch {
+    throw new ApiError('Cannot reach the server', 0, { network: true })
+  }
   let data = null
   try {
     data = await res.json()
@@ -53,7 +67,7 @@ async function request(method, url, body) {
       setToken(null)
       window.dispatchEvent(new CustomEvent('auth:expired', { detail: { message: data?.message } }))
     }
-    throw new ApiError(data?.message || `Request failed (${res.status})`, res.status)
+    throw new ApiError(data?.message || `Request failed (${res.status})`, res.status, { serverMessage: data?.message || '' })
   }
   return data
 }
@@ -75,6 +89,7 @@ export const api = {
   get: (url) => request('GET', url),
   post: (url, body) => request('POST', url, body ?? {}),
   put: (url, body) => request('PUT', url, body ?? {}),
+  delete: (url) => request('DELETE', url), // e.g. DELETE /api/users/5 answers 204 No Content (no body)
 
   /** One page of a list endpoint. `sort` is optional, for example 'name,asc'. */
   getPage: (url, { page = 0, size = 20, sort } = {}) => request('GET', withQuery(url, { page, size, sort })),

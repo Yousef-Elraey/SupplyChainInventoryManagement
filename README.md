@@ -79,6 +79,8 @@ src/
   auth.jsx           login state, ROLE names (same as the Java enum) and PERM rules that hide buttons by role
   useApi.js          small hook: load data, loading / error states, reload
   useServerTable.js  hook for lists that the backend searches, sorts and pages (filters, page, sort, loading, error)
+  i18n/              translations: index.js (setup, <html lang dir>, saved choice), locales/en.json + ar.json (every UI
+                     text), useFormat.js (dates and numbers in the active language), errors.js (translates backend messages)
   components/        ui.jsx (Button, Modal, DataTable with sorting + paging, Toasts, ...) and Layout.jsx (sidebar)
   pages/             Login, Dashboard, Products, Stock, Orders, Suppliers, Warehouses, Audit, Users
   styles.css         design tokens (colors, fonts, spacing) and all component styles
@@ -95,7 +97,7 @@ Libraries: React 18, React Router 7, Recharts 3, lucide-react (icons), IBM Plex 
 | Suppliers       | Search, sort and paging by the backend, add new                                                   |
 | Warehouses      | Search by name or location, location filter, sort, paging (by the backend), add new               |
 | Audit log       | Whole history, newest first; search by user or details, filter by action and date range, sort, page (all by the backend) |
-| Users           | Search by username or name, role filter, sort, paging (by the backend), add accounts and choose a role (the role list comes from the Java `Role` enum via `/api/roles`) |
+| Users           | Search by username or name, role filter, sort, paging (by the backend), add accounts and choose a role, delete accounts (with a confirmation dialog; your own account has no delete button) (the role list comes from the Java `Role` enum via `/api/roles`) |
 
 Every role sees only its own menu items and buttons; the backend still enforces the same rules, so hiding a button is
 only for convenience. The layout works on phones (menu becomes a slide-in drawer).
@@ -215,7 +217,7 @@ for filter dropdowns.
 **HTTP status codes.** Every controller method returns a `ResponseEntity`. `POST` calls that create something
 (`/products`, `/suppliers`, `/warehouses`, `/users`, `/purchase-orders`) answer **201 Created** with the new object;
 all other successful calls (reads, searches, login, logout, approve / reject / send / receive, stock operations)
-answer **200 OK**. Errors: 400 invalid input or unknown sort field, 401 not logged in or token expired, 403 role not
+answer **200 OK**; deleting a user (`DELETE /api/users/{id}`, ADMIN only) answers **204 No Content**. Errors: 400 invalid input or unknown sort field, 401 not logged in or token expired, 403 role not
 allowed, 404 not found, 409 conflict. Swagger shows the 201 on the create endpoints.
 
 **API documentation.** With the backend running: Swagger UI at http://localhost:8080/swagger-ui.html (log in with
@@ -223,10 +225,30 @@ allowed, 404 not found, 409 conflict. Swagger shows the 201 on the create endpoi
 http://localhost:8080/v3/api-docs. Turn both off in production with `springdoc.api-docs.enabled=false` and
 `springdoc.swagger-ui.enabled=false`.
 
+**Deleting a user.** `DELETE /api/users/{id}` (ADMIN only, 204): you cannot delete your own account (400), an unknown id is a
+404, and the action is written to the audit log (`USER_DELETED`). Orders, stock movements and the audit log keep the
+username as text, so history stays intact. The deleted user's token is refused at once (the JWT filter checks that the
+account still exists), the UI then returns to the login page.
+
+## Languages (English / Arabic)
+The UI is available in English (default) and Arabic. The toggle is in the header; the choice is kept in `localStorage`
+(`scim.lang`) and the language changes instantly, without a reload. Built with `i18next` + `react-i18next`.
+- **Texts:** every user-facing string is in `src/i18n/locales/en.json` and `ar.json` (same keys in both). Components
+  use `t('area.key')`. To add a language: add a JSON file, import it in `i18n/index.js` and add it to `LANGUAGES`.
+- **Direction:** `i18n/index.js` sets `<html lang="ar" dir="rtl">` (and back to `en` / `ltr`). The CSS uses logical
+  properties (`inline-start`, `text-align: end`, ...), so the sidebar, tables, margins and icons mirror by themselves;
+  directional icons use the `rtl-flip` class and the Recharts charts are mirrored by hand (Dashboard).
+- **Backend data is not translated.** Names (products, suppliers, warehouses) are shown as stored. Enums and codes from
+  the API are mapped to keys: order status (`status.*`), movement type (`movementType.*`), role (`roles.*`).
+  Backend error messages are English, so `i18n/errors.js` recognises the known ones and shows `apiErrors.*`; an unknown
+  message is shown as received.
+- **Dates and numbers** use `Intl` with the active locale (`en-US`, `ar-EG`: Arabic-Indic digits). Use `useFormat()`.
+  For Latin digits in Arabic change the locale to `ar-EG-u-nu-latn` in `i18n/index.js`.
+
 ## Main REST endpoints
 `POST /api/login` `POST /api/logout` `GET /api/me` `GET /api/roles` `GET|POST /api/products` `GET /api/products/categories` `PUT /api/products/{id}/min-stock`
 `GET|POST /api/suppliers` `GET|POST /api/warehouses`
 `GET /api/stock` `GET /api/stock/low` `GET /api/stock/movements` `POST /api/stock/{in|out|adjust|transfer}`
 `GET|POST /api/purchase-orders` `POST /api/purchase-orders/{id}/{approve|reject|send|receive}`
-`GET|POST /api/users` `GET /api/audit`
+`GET|POST /api/users` `DELETE /api/users/{id}` `GET /api/audit`
 `POST /api/{products|suppliers|warehouses|stock|stock/movements|purchase-orders|users|audit}/search`

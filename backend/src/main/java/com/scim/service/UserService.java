@@ -3,6 +3,7 @@ package com.scim.service;
 import com.scim.dto.UserRequest;
 import com.scim.exception.BadRequestException;
 import com.scim.exception.ConflictException;
+import com.scim.exception.NotFoundException;
 import com.scim.model.AppUser;
 import com.scim.model.Role;
 import com.scim.repo.AppUserRepository;
@@ -73,5 +74,19 @@ public class UserService {
         AppUser saved = users.save(u);
         audit.log(adminName, "USER_ADDED", saved.getUsername() + " (" + saved.getRole() + ")");
         return saved;
+    }
+
+    /**
+     * Deletes an account. History is kept: the audit log, orders and stock movements store the username as plain
+     * text, so nothing else points at the user row. The token of a deleted user is refused by JwtAuthenticationFilter.
+     */
+    @Transactional
+    public void delete(Long id, String adminName) {
+        AppUser user = users.findById(id).orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.getUsername().equals(adminName)) {
+            throw new BadRequestException("You cannot delete your own account");
+        }
+        users.delete(user);
+        audit.log(adminName, "USER_DELETED", user.getUsername() + " (" + user.getRole() + ")");
     }
 }
