@@ -185,8 +185,10 @@ performance analysis, partial deliveries, and PDF export of purchase orders.
 
 **Authentication (JWT).** `POST /api/login` with `{"username": "...", "password": "..."}` returns
 `{token, tokenType, expiresInSeconds, user}`. Send the token with every other request as
-`Authorization: Bearer <token>`. Nothing is stored on the server, so logging out means the client discards the token
-(`POST /api/logout` only writes the audit log). Without a valid token the API answers **401**; with the wrong role **403**.
+`Authorization: Bearer <token>`. Nothing about the login is kept on the server while a token is valid. Logging out (`POST /api/logout`) revokes the token: its id
+(`jti`) is stored in the `revoked_token` table (Flyway `V3`) until the token would have expired anyway, and every request
+with that token is refused afterwards, even if someone copied it. The UI also drops its copy and the other browser tabs
+follow. Tokens issued before this feature have no id: they cannot be revoked and simply expire. Without a valid token the API answers **401**; with the wrong role **403**.
 Both are JSON like every other error: `{"message": "..."}`.
 
 Settings in `application.properties`:

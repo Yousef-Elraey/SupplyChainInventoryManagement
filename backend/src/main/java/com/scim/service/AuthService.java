@@ -6,9 +6,12 @@ import com.scim.exception.UnauthorizedException;
 import com.scim.model.AppUser;
 import com.scim.repo.AppUserRepository;
 import com.scim.security.JwtService;
+import com.scim.security.TokenRevocationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.util.Date;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +22,7 @@ public class AuthService {
     private final AuditService audit;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final TokenRevocationService revocations;
 
     /** Checks the username and password and returns a JWT with the user, or throws an error. */
     public LoginResponse login(LoginRequest request) {
@@ -34,8 +38,12 @@ public class AuthService {
         return new LoginResponse(jwtService.generateToken(user), "Bearer", jwtService.expiresInSeconds(), user);
     }
 
-    /** Tokens are stateless, so the client simply throws its token away. This only writes the audit log entry. */
-    public void logout(String username) {
+    /**
+     * Ends the session of this token: its id is revoked, so the server refuses it from now on (even if someone copied
+     * it), and the logout is written to the audit log. The client must also throw its copy away.
+     */
+    public void logout(String username, String tokenId, Date tokenExpiration) {
+        revocations.revoke(tokenId, tokenExpiration);
         audit.log(username, "LOGOUT", "");
     }
 

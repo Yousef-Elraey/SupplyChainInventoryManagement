@@ -20,26 +20,32 @@ import java.util.function.Predicate;
 
 /**
  * Reads the "Authorization: Bearer &lt;token&gt;" header. A valid token logs the user in for this one request only
- * (nothing is stored on the server). A missing or bad token is not rejected here: the request simply stays anonymous,
- * and Spring Security answers 401 if the endpoint needs a login.
+ * (nothing about the login is kept on the server). A missing or bad token is not rejected here: the request simply
+ * stays anonymous, and Spring Security answers 401 if the endpoint needs a login.
  *
  * Not a @Component on purpose: it is created in SecurityConfig, so Spring Boot does not register it a second time.
  *
- * A token is only valid while its account still exists: after an admin deletes a user, that user's token is refused
- * at once instead of working until it expires. This costs one indexed lookup by username per request.
+ * A token is refused when
+ * - it is invalid or expired,
+ * - its account was deleted (one indexed lookup by username per request),
+ * - it was revoked by "log out" (one lookup by token id per request).
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     /** Request attribute that tells {@link SecurityErrorHandler} why the token was refused. */
     public static final String ERROR_ATTRIBUTE = "scim.jwt.error";
+    /** Request attribute with the verified claims of the token, for the controller (log out revokes this token). */
+    public static final String CLAIMS_ATTRIBUTE = "scim.jwt.claims";
 
     private static final String BEARER = "Bearer ";
 
     private final JwtService jwtService;
     private final Predicate<String> accountExists;
+    private final Predicate<String> tokenRevoked;
 
-    public JwtAuthenticationFilter(JwtService jwtService, Predicate<String> accountExists) {
+    public JwtAuthenticationFilter(JwtService jwtService, Predicate<String> accountExists, Predicate<String> tokenRevoked) {
         this.jwtService = jwtService;
         this.accountExists = accountExists;
+        this.tokenRevoked = tokenRevoked;
     }
 
     @Override
@@ -59,6 +65,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 request.setAttribute(ERROR_ATTRIBUTE, "This account no longer exists");
                 return;
             }
+            if (tokenRevoked.test(claims.getId())) {
+                // the user logged out with this token: same message as for any other bad token
+                request.setAttribute(ERROR_ATTRIBUTE, "Invalid login token, please log in again");
+                return;
+            }
             String role = claims.get(JwtService.ROLE_CLAIM, String.class);
             List<SimpleGrantedAuthority> authorities =
                     role == null ? List.of() : List.of(new SimpleGrantedAuthority("ROLE_" + role));
@@ -66,6 +77,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             var authentication = new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities);
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authentication);
+            request.setAttribute(CLAIMS_ATTRIBUTE, claims);
         } catch (ExpiredJwtException e) {
             request.setAttribute(ERROR_ATTRIBUTE, "Your session has expired, please log in again");
         } catch (JwtException | IllegalArgumentException e) {

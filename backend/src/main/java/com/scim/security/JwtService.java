@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Date;
+import java.util.UUID;
 
 /** Creates and checks the JWT access tokens. A token carries the username and the role of the user. */
 @Slf4j
@@ -51,6 +52,7 @@ public class JwtService {
     public String generateToken(AppUser user) {
         Date now = new Date();
         var builder = Jwts.builder()
+                .id(UUID.randomUUID().toString()) // unique token id: this is what "log out" revokes
                 .subject(user.getUsername())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + lifetime.toMillis()));

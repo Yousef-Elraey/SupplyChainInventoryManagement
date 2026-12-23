@@ -70,6 +70,27 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth:expired', expired)
   }, [])
 
+  useEffect(() => {
+    // Another tab logged in or out (api.js sends this event when localStorage changes): follow it
+    const changed = () => {
+      if (!getToken()) {
+        setUser(null)
+        setRoles({})
+        setNotice('')
+        return
+      }
+      api
+        .get('/api/me')
+        .then(async (u) => {
+          setUser(u)
+          await loadRoles()
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('auth:changed', changed)
+    return () => window.removeEventListener('auth:changed', changed)
+  }, [loadRoles])
+
   const login = useCallback(
     async (username, password) => {
       const res = await api.post('/api/login', { username, password })
@@ -81,12 +102,11 @@ export function AuthProvider({ children }) {
     [loadRoles],
   )
 
-  const logout = useCallback(async () => {
-    try {
-      await api.post('/api/logout') // only writes the audit log: the real logout is dropping the token below
-    } catch {
-      /* ignore */
-    }
+  const logout = useCallback(() => {
+    // The request is started first: api.js reads the token while it builds the request, so dropping the token on the
+    // next line is safe. Nothing waits for the answer (the server may be slow or down); the server revokes the token
+    // and writes the audit log.
+    api.post('/api/logout').catch(() => {})
     setToken(null)
     setNotice('')
     setUser(null)

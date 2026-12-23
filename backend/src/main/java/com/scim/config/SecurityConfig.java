@@ -4,6 +4,7 @@ import com.scim.security.JwtAuthenticationFilter;
 import com.scim.repo.AppUserRepository;
 import com.scim.security.JwtService;
 import com.scim.security.SecurityErrorHandler;
+import com.scim.security.TokenRevocationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,7 @@ public class SecurityConfig {
     private final JwtService jwtService;
     private final SecurityErrorHandler securityErrorHandler;
     private final AppUserRepository users;
+    private final TokenRevocationService revocations;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -47,7 +49,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/login").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, users::existsByUsername), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtAuthenticationFilter(jwtService, users::existsByUsername, revocations::isRevoked), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

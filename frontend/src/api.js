@@ -41,6 +41,20 @@ export function setToken(value) {
   }
 }
 
+// Another browser tab logged in or out (it changed localStorage): follow it, so this tab does not keep using an old
+// token. Browsers only send this event to the OTHER tabs, never to the one that made the change.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== null && e.key !== TOKEN_KEY) return // e.key is null when the whole storage was cleared
+    try {
+      token = localStorage.getItem(TOKEN_KEY)
+    } catch {
+      token = null
+    }
+    window.dispatchEvent(new CustomEvent('auth:changed'))
+  })
+}
+
 // ---------- Requests ----------
 async function request(method, url, body) {
   const headers = {}
@@ -61,9 +75,9 @@ async function request(method, url, body) {
   }
   // Any 2xx is a success: 200 OK, 201 Created (a new product, supplier, warehouse, user or order), 204 No Content.
   if (!res.ok) {
-    // 401 = the token is missing, invalid or expired. A wrong password on the login form is also a 401,
-    // but that is not a lost session, so the login call is left out.
-    if (res.status === 401 && url !== '/api/login') {
+    // 401 = the token is missing, invalid or expired. A wrong password on the login form is also a 401, and so is a
+    // logout with a token that is already dead; neither is a lost session, so those two calls are left out.
+    if (res.status === 401 && url !== '/api/login' && url !== '/api/logout') {
       setToken(null)
       window.dispatchEvent(new CustomEvent('auth:expired', { detail: { message: data?.message } }))
     }
